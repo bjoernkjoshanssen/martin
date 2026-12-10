@@ -18,6 +18,20 @@ import Martin
 #print axioms Martin.Computability.taggedOutput_equivalent
 #print axioms Martin.exists_finitePredictor
 #print axioms Martin.exists_tagged_shuffle_predictor
+#print axioms Martin.Decoder.mem_majorityOption_iff
+#print axioms Martin.Decoder.decode_succ_of_good_children
+#print axioms Martin.Decoder.decode_approximates
+#print axioms Martin.Decoder.exists_ordinary_decoder
+#print axioms Martin.Decoder.decode_recursiveIn
+#print axioms Martin.Decoder.exists_decoder_code
+#print axioms Martin.Decoder.decode_reduces
+#print axioms Martin.Decoder.measurePreserving_rowFlip
+#print axioms Martin.Decoder.shuffle_rowFlip
+#print axioms Martin.Decoder.join_rowFlip_zero_equivalent
+#print axioms Martin.Decoder.seven_eighths_lt_measure_goodAll
+#print axioms Martin.Decoder.decode_goodAll
+#print axioms Martin.position_range_bound_of_label
+#print axioms Martin.aboveIdentityOnCone_of_fibreLabel
 #print axioms Martin.aboveIdentityOnCone_of_positionBound
 #print axioms Martin.Measure.three_quarters_le_prod_inter
 #print axioms Martin.Computability.OracleCode.turingReducible_iff_exists_code
@@ -44,3 +58,11 @@ import Martin
 #check Martin.exists_tagged_shuffle_predictor
 -- The economical cone route uses position-space measure, not a fairCoin identity.
 #check Martin.aboveIdentityOnCone_of_positionBound
+
+-- One actual relative computation takes arbitrary depth as its input.
+#check Martin.Decoder.decode_recursiveIn
+#check Martin.Decoder.exists_decoder_code
+-- The quantitative estimate is now proved from an explicit Borel fibre label.
+#check Martin.position_range_bound_of_label
+-- For the cone conclusion, label existence and the cone theorem still remain.
+#check Martin.aboveIdentityOnCone_of_fibreLabel

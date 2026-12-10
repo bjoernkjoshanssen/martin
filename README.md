@@ -13,9 +13,10 @@ error event has probability at most `1/8`, the event that at least 32 of its 64
 shuffled children are errors has at most half that probability. This includes
 the shuffle construction, finite Walsh expansion, the **252** variance bound
 for finite-coordinate events, and the passage to arbitrary Borel events.
-The next milestone supplies a finite-prefix predictor compiled into a single
-actual oracle program, plus primitive-recursive shuffles and their Turing-degree
-preservation under an explicit coding of positions.
+It supplies a finite-prefix predictor compiled into an actual oracle program,
+primitive-recursive shuffles, and a recursive majority decoder with fair
+simulation of possibly diverging children. These now prove the sufficient
+position-space range bound **given a separating Borel fibre label**.
 
 ## Status
 
@@ -30,12 +31,14 @@ has been proved here, and neither is declared as an axiom. This repository does
 **not** yet contain an unconditional formalization of the countable-to-one
 theorem, of Steifer's nonuniversality theorem, or of full Martin's Conjecture.
 
-For the selected cone goal, the newer `aboveIdentityOnCone_of_positionBound`
-also proves that a fixed-base probability bound in the coded position space
-suffices. The predictor and shuffle coding are checked; the recursive decoder,
-the Borel fibre-label existence theorem, and the cone-theorem bridge remain.
-The position-space bound does not assert the literal standard-`fairCoin`
-statement in `SteiferLemma`.
+For the selected direct route, `position_range_bound_of_label` now proves the
+fixed-base probability bound in the coded position space from a supplied
+Borel fibre label. `aboveIdentityOnCone_of_fibreLabel` gives the cone conclusion
+from a global separating Borel fibre label and `BorelConeTheorem`; it has no
+quantitative range lemma or decoder assumption. The remaining obligations
+are existence of the label from countable fibres (Lusin–Novikov) and the
+cone-theorem bridge from Borel determinacy. The position-space bound does not
+assert the literal standard-`fairCoin` statement in `SteiferLemma`.
 
 The library compiles on Lean and Mathlib **v4.36.0**. Its Lean source
 contains no `sorry`, `admit`, custom axiom declarations, or `native_decide`.
@@ -75,6 +78,14 @@ with no `sorryAx` or project-specific axioms.
 | Compilation of finite program tables | `OracleCode.exists_prefix_dispatch_code` | One fixed code, preserving partial computations |
 | Uniform oracle predictor outside a small Borel set | `exists_finitePredictor` | Proved from pointwise reductions and an injective observation |
 | Tagged shuffle predictor, with error below `1/32` | `exists_tagged_shuffle_predictor` | Proved given an explicit separating Borel label |
+| Strict majority with arbitrary partial child computations | `Decoder.decode_succ_of_good_children` | Proved; the other children may diverge |
+| One actual relative computation for every decoding depth | `Decoder.decode_recursiveIn` | Proved using fair finite simulation |
+| Successful decoding gives actual Turing reducibility | `Decoder.decode_reduces` | Proved |
+| Row flips preserve measure, commute with shuffles, and preserve degree over the base | `Decoder/RowFlip.lean`, `Decoder/RowFlipEffective.lean` | Proved |
+| One Borel good set of measure greater than `7/8` for all depths | `Decoder.seven_eighths_lt_measure_goodAll` | Proved from predictor error below `1/32` |
+| Recovery of every base bit on the good set | `Decoder.decode_goodAll` | Proved by induction |
+| Quantitative position-space range bound | `position_range_bound_of_label` | Proved given an explicit separating Borel label |
+| Cone conclusion from Borel fibre labeling | `aboveIdentityOnCone_of_fibreLabel` | Proved given a global Borel label and `BorelConeTheorem` |
 | Position-space bound implies the cone conclusion | `aboveIdentityOnCone_of_positionBound` | Proved from that bound and the Borel cone theorem |
 
 For the final cone deduction, the checked quantitative conclusion is a lower bound of `3/4`
@@ -143,6 +154,49 @@ The existing Fubini deduction works for any probability measure, and the new
 `PositionBound.lean` formally connects this position-space route to the desired
 cone conclusion. A dense computable enumeration of positions is unnecessary.
 
+### Checked decoder and range-bound milestone
+
+Write `R_m z(k,q) = z(k,q) XOR b(m+k)`, extending `b` by zero at negative
+integer indices. The row flips preserve fair product measure, satisfy
+`L_s (R_m z) = R_(m+1) (L_s z)`, and preserve the input's Turing degree after
+joining with `b`. Comparing the distinguished bits of `z` and `R_m z` reads
+`b(m)`.
+
+At depth zero the decoder makes this comparison. At the next depth it runs
+the 64 child decoders fairly and returns as soon as 33 agree. The effective
+proof uses bounded simulations and syntactic iteration on program codes, with
+the requested depth as an input. It never waits for a diverging child before
+trying the other votes. The checked `exists_decoder_code` statement has
+quantifiers `∀ Q u v, ∃ c, ∀ n`: for each pair of parent oracles, one code
+works for every query. This is enough for actual Turing reducibility; a
+stronger code choice uniform across all parent oracles is not asserted.
+
+For a predictor exceptional set `U` of measure `δ<1/32`, define nested good
+sets by requiring that both parent predictions succeed and at least 33
+children are good at the previous depth. The already proved contraction gives
+
+\[
+\mu(G_{m,n+1}^{c})
+\le 2\delta+\tfrac12\mu(G_{m+1,n}^{c})
+\le 4\delta.
+\]
+
+Continuity of measure retains this bound on the union of all bad levels.
+Consequently, with probability greater than `7/8`, the decoder recovers
+every bit of `b`. The paired tagged outputs are computable from `F(z)`, so
+the resulting theorem is
+
+\[
+\mu\{z:b\le_T f(b\oplus\kappa(z))\}>\frac78.
+\]
+
+`position_range_bound_of_label` assumes Borelness, Turing invariance, and an
+explicit separating Borel label for the fibres of `F`. It assumes neither the
+decoder nor the quantitative bound. From one global Borel fibre label for
+`f`, `aboveIdentityOnCone_of_fibreLabel` supplies the labels at every base and
+applies the existing Fubini/cone deduction. **Existence of that global label
+from countable fibres and the Borel cone theorem remain to be proved.**
+
 ## Main theorem
 
 The declaration has the following form, with the substantial inputs visible:
@@ -181,19 +235,17 @@ nor an external determinacy project is a Lake dependency.
 
 ## Next milestones
 
-1. Prove the recursive majority decoder, with correct treatment of partial
-   child computations, and combine it with the checked predictor and
-   contraction to obtain the fixed-base position-space probability bound.
-2. Integrate a checked Lusin–Novikov theorem for the countable-fibre labeling
+1. Integrate a checked Lusin–Novikov theorem for the countable-fibre labeling
    used by the tagged predictor. Mathlib's Lusin–Souslin theorem is already
    used for prediction from the resulting injective observation.
-3. Derive the Borel cone theorem from a port of the existing Borel determinacy
+2. Derive the Borel cone theorem from a port of the existing Borel determinacy
    formalization, including the computability of plays from coded strategies.
 
-The analytic contraction, effective shuffle coding, and uniform predictor
-milestones are complete. The original implication from `SteiferLemma` remains
-available, while the selected direct route now targets the sufficient
-position-space bound. Neither quantitative range bound has yet been proved.
+The analytic contraction, effective shuffle coding, uniform predictor,
+recursive decoder, and probability estimate from a Borel fibre label are
+complete. The original implication from `SteiferLemma` remains available;
+the selected direct route now proves the sufficient position-space bound
+from the explicit label. The literal standard-`fairCoin` version is not proved.
 The mathematical claim of a proof in ZF+DC is also separate from this ordinary
 classical Lean/Mathlib development; no formal analysis of foundational strength
 is claimed.
@@ -210,6 +262,10 @@ the Apache-2.0 projects:
   `Klr/ComputableRational.lean`, commit `81f5fef2de3142aad714624033a5aa4f12031a6b`,
   supplies canonical rational coding; rational floor and the shuffle
   effectiveness proofs are added here.
+- The relative-search, parametric-evaluation, and finite-oracle-simulation
+  helpers are adapted from the same project's commit
+  `24cb44d7239f908a614b148692ad4a7d433e0694`. The recursive decoder and the
+  partial-function finite-prefix transfer are proved here.
 - [bjoernkjoshanssen/tt-auto](https://github.com/bjoernkjoshanssen/tt-auto), commit
   `3190d8d1a78e709297423d1343f68395127be5de`: explicit program encoding and the
   topology of oracle evaluation. The finite-tree encoding retains Kyle

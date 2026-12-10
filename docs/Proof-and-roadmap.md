@@ -22,6 +22,11 @@ and the accompanying proposed argument are new and have not acquired the
 status of independently refereed theorems. No gap was identified in the present
 review, which is not a substitute for a full formalization of the core lemma.
 
+The implementation now also proves a coordinate-space range bound from an
+explicit measurable fibre label. This gives the main cone conclusion conditional
+on that label and the Borel cone theorem. Obtaining the label from countable
+fibres and formalizing the cone theorem remain the two outstanding inputs.
+
 ## Direct proof from the stated lemma
 
 Write `λ` for fair-coin measure. The sole new input from Steifer is his Lemma 3.1:
@@ -280,9 +285,8 @@ are that `B` is measurable and `μ(B)≤1/8`. For the countable coordinate space
 
 This route needs neither an infinite Walsh series nor a general Borel variance
 theorem. It also handles `μ(B)=0` directly through the same approximation
-argument. The contraction is ready to control a decoder's error across levels;
-the finite-table predictor is now also checked, as described next. The effective
-recursive majority decoder remains to be built.
+argument. The contraction now controls the error through every level of the
+checked recursive decoder. Its finite-table predictor is described next.
 
 ## The checked finite-table predictor and effective shuffles
 
@@ -412,29 +416,84 @@ previously proved Fubini deduction works for every probability measure, and
 \]
 
 together with the Borel cone theorem suffices for `AboveIdentityOnCone f`.
-Thus the selected route can prove this position-space bound without constructing
-a dense computable enumeration of positions or identifying its law with
-ordinary `fairCoin`. The literal `SteiferLemma` proposition and the original
-conditional deduction remain in the repository, but that specific distributional
-target is not required by this route.
+The range-bound theorem below establishes this position-space estimate from a
+measurable fibre label. No dense computable enumeration of positions or
+identification with ordinary `fairCoin` is needed. The literal `SteiferLemma`
+proposition and the original conditional deduction remain in the repository,
+but that specific distributional target is not required by this route.
+
+## The checked recursive decoder and range bound
+
+At depth zero, the decoder reads and XORs the first bits of its two parent
+observations. At a successor depth it uses `Q` to generate 64 pairs of child
+observations and waits for 33 child computations to return the same bit.
+The remaining 31 children may return incorrect answers or diverge. A strict
+majority cannot certify two different answers.
+
+`Decoder/Ordinary.lean` implements this waiting by bounded simulations and a
+search over increasing stages. Iteration of program syntax is primitive
+recursive, so the requested depth is an input to one program.
+`Decoder/Effective.lean` then uses finite-prefix simulation of the joined
+parent oracle. The theorem `decode_reduces` turns correctness at every depth
+into an actual Turing reduction, with one program handling all input bits.
+
+For a base real `b`, extend its bits by zero to negative integers and define
+
+\[
+R_m(z)(k,q)=z(k,q)\mathbin{\mathrm{xor}}\widetilde b(m+k).
+\]
+
+The checked `rowFlip` preserves measure and satisfies
+`L_s(R_m z)=R_{m+1}(L_s z)`. Its distinguished-coordinate XOR is `b(m)`.
+The zero extension is applied after adding `m`, so the identity also holds
+when a shuffle crosses from a negative row to row zero. Effective coding gives
+`b⊕κ(R₀z)≡_T b⊕κ(z)`.
+
+Let `U` be the predictor error set, with `δ=μ(U)<1/32`. Define `G_{m,0}=Ω`.
+Membership in `G_{m,n+1}` requires `z∉U`, `R_m z∉U`, and fewer than 32 children
+outside `G_{m+1,n}`. Thus at least 33 children are good. `Decoder/GoodSets.lean`
+proves these sets Borel and decreasing in depth. Writing
+`q_{m,n}=μ(Ω∖G_{m,n})`, the induction is
+
+\[
+q_{m,n+1}\le 2\delta+\tfrac12q_{m+1,n}\le4\delta.
+\]
+
+The two parent failures each cost at most `δ`; the shuffle contraction applies
+because the inductive bound gives `q_{m+1,n}≤4δ<1/8`. Nestedness then gives
+
+\[
+\mu\Bigl(\bigcap_nG_{0,n}\Bigr)\ge1-4\delta>\frac78.
+\]
+
+No independence between children or between parent failures is assumed.
+Soundness at depth `n` recovers `b(m+n)` on `G_{m,n}`. On the intersection
+with `m=0`, the effective decoder therefore computes all of `b` from
+`D(z)⊕D(R₀z)`. Invariance, finite-tag equivalence, and the effective row flip
+reduce that join to `f(b⊕κ(z))`.
+
+`position_range_bound_of_label` assembles these proofs into the strict
+`>7/8` position-space bound for each fixed base with a measurable separating
+label. `aboveIdentityOnCone_of_fibreLabel` uses a single measurable label for
+the fibres of `f` and the explicit `BorelConeTheorem` hypothesis to obtain the
+cone conclusion. Neither declaration assumes the recursive decoder or its
+measure estimate; both are now proved.
 
 ## Practical roadmap
 
 ### Measure-theoretic core
 
-The shuffle contraction, finite-table predictor, and effective shuffle coding
-are complete, using only Mathlib as an external dependency. The finite-dimensional
-Walsh proof and cylinder approximation avoid additional Hilbert-space
-infrastructure; finite compilation avoids a universal interpreter.
+The shuffle contraction, finite-table predictor, effective coding, recursive
+decoder, and range bound conditional on a fibre label are complete, using only
+Mathlib as an external dependency. The finite-dimensional Walsh proof and
+cylinder approximation avoid additional Hilbert-space infrastructure.
 
 The predictor uses Mathlib's Lusin–Souslin theorem for the injective tagged
 observation. Countable fibres still require a Borel labeling, traditionally
-obtained from Lusin–Novikov. The recursive decoder must be tied to an actual oracle
-program that fairly simulates possibly diverging child computations. The
-existing oracle-code and finite-simulation developments in the `klr` project
-are useful sources, but a decoder proof is still required. Its error induction
-will combine the `1/32` predictor-error bound with the checked contraction to
-obtain the sufficient position-space range estimate.
+obtained from Lusin–Novikov. That existence theorem, followed by the Borel cone
+theorem, is the remaining route to the unconditional Borel countable-to-one
+conclusion. The optional almost-everywhere statement remains outside the
+selected formalization path.
 
 ### Lusin–Novikov
 
@@ -472,9 +531,9 @@ Borel determinacy. The direct Fubini argument above avoids importing this
 stronger theorem or its foundational assumptions. See
 [Lutz–Siskind, §3.2](https://arxiv.org/html/2305.19646v3#S3.SS2).
 
-The full project looks feasible as a sequence of concrete milestones. With
-the contraction, predictor, and effective coding checked, the next substantive
-work is the recursive majority decoder, together with the required
-countable-fibre labeling and the Borel cone-theorem bridge. The original
-`countableToOne_partOne_of_steifer` declaration remains conditional on its two
-explicit inputs until those connections are completed.
+The next substantive work is obtaining the measurable fibre label from
+countability and discharging `BorelConeTheorem`.
+`aboveIdentityOnCone_of_fibreLabel` already connects these two obligations to
+the main conclusion. The original `countableToOne_partOne_of_steifer`
+declaration retains its two explicit inputs; the coordinate-space route does
+not claim to instantiate its literal standard-`fairCoin` hypothesis.
