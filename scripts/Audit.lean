@@ -32,6 +32,13 @@ import Martin
 #print axioms Martin.Decoder.decode_goodAll
 #print axioms Martin.position_range_bound_of_label
 #print axioms Martin.aboveIdentityOnCone_of_fibreLabel
+#print axioms Martin.Descriptive.LusinNovikov.lusin_novikov
+#print axioms Martin.Descriptive.exists_polish_continuous
+#print axioms Martin.Descriptive.exists_fibreLabel_of_countable_cover
+#print axioms Martin.Descriptive.exists_fibreLabel_of_countable_fibres
+#print axioms Martin.countableToOne_position_range_bound
+#print axioms Martin.cofinal_aboveIdentity_of_countableToOne
+#print axioms Martin.countableToOne_partOne_of_borelCone
 #print axioms Martin.aboveIdentityOnCone_of_positionBound
 #print axioms Martin.Measure.three_quarters_le_prod_inter
 #print axioms Martin.Computability.OracleCode.turingReducible_iff_exists_code
@@ -66,3 +73,8 @@ import Martin
 #check Martin.position_range_bound_of_label
 -- For the cone conclusion, label existence and the cone theorem still remain.
 #check Martin.aboveIdentityOnCone_of_fibreLabel
+
+-- Lusin–Novikov now constructs the label; only the cone theorem remains.
+#check Martin.Descriptive.exists_fibreLabel_of_countable_fibres
+#check Martin.countableToOne_position_range_bound
+#check Martin.countableToOne_partOne_of_borelCone

@@ -53,19 +53,27 @@ theorem position_range_bound_of_label (f : Oracle → Oracle)
   exact (seven_eighths_lt_measure_goodAll (measurePreserving_rowFlip b) hU hsmall 0).trans_le
     (measure_mono fun _ hz => reduces_positionOutput_of_goodAll hinv b label Q U hQ hz)
 
+/-- A global Borel fibre label supplies the position-space label at every base. -/
+theorem position_range_bound_of_fibreLabel
+    (f : Oracle → Oracle) (hf : Measurable f) (hinv : TuringInvariant f)
+    (label : Oracle → ℕ) (hlabel : Measurable label)
+    (hsep : ∀ x y, label x = label y → f x = f y → x = y) (b : Oracle) :
+    (7 / 8 : ℝ≥0∞) < coinMeasure Position
+      {z | Reduces b (f (join b (encodeCoordinates z)))} := by
+  apply position_range_bound_of_label f hf hinv b
+    (fun z => label (join b (encodeCoordinates z)))
+    (hlabel.comp (measurable_join measurable_const measurable_encodeCoordinates))
+  intro z w hl hfzw
+  exact encodeCoordinates_injective (join_right_injective b (hsep _ _ hl hfzw))
+
 /-- A single Borel fibre label for `f` supplies the position-space labels
 needed at every base. The Borel cone theorem remains explicit. -/
 theorem aboveIdentityOnCone_of_fibreLabel (hcone : BorelConeTheorem)
     (f : Oracle → Oracle) (hf : Measurable f) (hinv : TuringInvariant f)
     (label : Oracle → ℕ) (hlabel : Measurable label)
     (hsep : ∀ x y, label x = label y → f x = f y → x = y) :
-    AboveIdentityOnCone f := by
-  apply aboveIdentityOnCone_of_positionBound hcone hf hinv
-  intro b
-  apply le_of_lt (position_range_bound_of_label f hf hinv b
-    (fun z => label (join b (encodeCoordinates z)))
-    (hlabel.comp (measurable_join measurable_const measurable_encodeCoordinates)) ?_)
-  intro z w hl hfzw
-  exact encodeCoordinates_injective (join_right_injective b (hsep _ _ hl hfzw))
+    AboveIdentityOnCone f :=
+  aboveIdentityOnCone_of_positionBound hcone hf hinv
+    (fun b => (position_range_bound_of_fibreLabel f hf hinv label hlabel hsep b).le)
 
 end Martin

@@ -22,10 +22,11 @@ and the accompanying proposed argument are new and have not acquired the
 status of independently refereed theorems. No gap was identified in the present
 review, which is not a substitute for a full formalization of the core lemma.
 
-The implementation now also proves a coordinate-space range bound from an
-explicit measurable fibre label. This gives the main cone conclusion conditional
-on that label and the Borel cone theorem. Obtaining the label from countable
-fibres and formalizing the cone theorem remain the two outstanding inputs.
+The selected Lean route now proves the coordinate-space range bound and
+cofinality of the above-identity set from Borelness, countable fibres, and
+Turing invariance alone. The fibre label is constructed by a checked
+Lusin–Novikov proof. `countableToOne_partOne_of_borelCone` has only the Borel
+cone theorem remaining as an additional input.
 
 ## Direct proof from the stated lemma
 
@@ -375,9 +376,10 @@ For the concrete shuffled outputs, the predictor selects programs directly
 from `D(z)` to the entire `D(L_s z)`. Consequently no separate uniform routine
 for parsing tags is needed. `exists_tagged_shuffle_predictor` supplies one
 program `Q` and one Borel error set of measure less than `1/32`, with correctness
-for every child and every bit outside that set. **The measurable
-fibre-separating label is explicit input.** Proving its existence from the
-countability of the fibres remains the Lusin–Novikov task.
+for every child and every bit outside that set. The predictor keeps its
+measurable fibre-separating label as an explicit parameter; the main
+countable-to-one theorem now supplies this label using the proved
+`Descriptive.exists_fibreLabel_of_countable_fibres`.
 
 ### Effective coordinates and the sufficient probability law
 
@@ -417,8 +419,9 @@ previously proved Fubini deduction works for every probability measure, and
 
 together with the Borel cone theorem suffices for `AboveIdentityOnCone f`.
 The range-bound theorem below establishes this position-space estimate from a
-measurable fibre label. No dense computable enumeration of positions or
-identification with ordinary `fairCoin` is needed. The literal `SteiferLemma`
+measurable fibre label, now supplied by countable fibres and Lusin–Novikov.
+No dense computable enumeration of positions or identification with ordinary
+`fairCoin` is needed. The literal `SteiferLemma`
 proposition and the original conditional deduction remain in the repository,
 but that specific distributional target is not required by this route.
 
@@ -479,32 +482,58 @@ the fibres of `f` and the explicit `BorelConeTheorem` hypothesis to obtain the
 cone conclusion. Neither declaration assumes the recursive decoder or its
 measure estimate; both are now proved.
 
+## The checked Lusin–Novikov port and Borel fibre labeling
+
+The development now uses a checked port of
+[Connor Gordon's source](https://github.com/crgordon0/LusinNovikovLean/blob/0f35b27d7c8f86dc17cc87085e399e9957bf6541/LusinNovikovMathlib.lean),
+commit `0f35b27d7c8f86dc17cc87085e399e9957bf6541`. Its Apache-2.0 attribution is
+retained. The former single file is split into `LusinNovikov/Basic.lean`,
+`Topology.lean`, and `Dichotomy.lean`, with its proof ported to Mathlib 4.36.0.
+
+For a continuous map from a complete separable metric space to a separable
+metric space, `LusinNovikov.lusin_novikov` proves a dichotomy: the source has a
+countable Borel cover by sets on which the map is injective, or one fibre
+contains a continuously injected copy of Cantor space. The map itself is not
+assumed injective. Countable fibres rule out the second alternative, using the
+uncountability of Cantor space.
+
+`Descriptive/BorelLift.lean` upgrades this to Borel maps between standard
+Borel spaces. Mathlib's `Measurable.exists_continuous` supplies a finer Polish
+source topology making the map continuous. `borel_eq_borel_of_le` shows that
+the comparable Polish topologies have the same Borel sets, so the resulting
+cover is measurable in the original structure. `FibreLabel.lean` assigns each
+point the least index of a covering piece; Mathlib's `measurable_find` proves
+this label measurable. Two points with the same label lie in one injective
+piece and therefore cannot have equal images unless they are equal.
+
+Thus `exists_fibreLabel_of_countable_fibres` proves, for every Borel map `f`
+between standard Borel spaces with countable fibres,
+
+\[
+\exists\ell:X\to\mathbb N\quad
+\ell\text{ measurable},\qquad
+\ell(x)=\ell(y)\land f(x)=f(y)\Longrightarrow x=y.
+\]
+
+`BorelCountableToOne.lean` now combines this with the decoder:
+
+- `countableToOne_position_range_bound` proves the strict `>7/8` estimate
+  for each base, from Borelness, countable fibres, and invariance alone.
+- `cofinal_aboveIdentity_of_countableToOne` proves that `{x | x ≤_T f(x)}`
+  meets every Turing cone, without a determinacy or cone-theorem assumption.
+- `countableToOne_partOne_of_borelCone` concludes `AboveIdentityOnCone f`
+  with only `BorelConeTheorem` remaining as an additional input.
+
 ## Practical roadmap
 
-### Measure-theoretic core
+### Completed core
 
 The shuffle contraction, finite-table predictor, effective coding, recursive
-decoder, and range bound conditional on a fibre label are complete, using only
-Mathlib as an external dependency. The finite-dimensional Walsh proof and
-cylinder approximation avoid additional Hilbert-space infrastructure.
-
-The predictor uses Mathlib's Lusin–Souslin theorem for the injective tagged
-observation. Countable fibres still require a Borel labeling, traditionally
-obtained from Lusin–Novikov. That existence theorem, followed by the Borel cone
-theorem, is the remaining route to the unconditional Borel countable-to-one
-conclusion. The optional almost-everywhere statement remains outside the
-selected formalization path.
-
-### Lusin–Novikov
-
-The checked Mathlib version has no packaged Lusin–Novikov theorem. However,
-[Connor Gordon's external source](https://github.com/crgordon0/LusinNovikovLean)
-contains a substantial continuous-map dichotomy proof, ending in
-`LusinNovikov.lusin_novikov`. It is an older single-file development with no
-pinned Lake project and has not been built here. Porting it and using
-Mathlib's Polish-topology refinement results may provide the needed Borel
-countable-fibre formulation. External availability should not be confused
-with an already validated dependency.
+decoder, Borel fibre labeling, quantitative range bound, and cofinality are
+complete. Mathlib remains the only Lake dependency; Gordon's port is included
+with its proofs. The remaining step for the selected main result is the Borel
+cone theorem. The optional almost-everywhere statement remains outside this
+formalization path, and the code does not assert full Martin's Conjecture.
 
 ### Borel cone theorem
 
@@ -531,9 +560,9 @@ Borel determinacy. The direct Fubini argument above avoids importing this
 stronger theorem or its foundational assumptions. See
 [Lutz–Siskind, §3.2](https://arxiv.org/html/2305.19646v3#S3.SS2).
 
-The next substantive work is obtaining the measurable fibre label from
-countability and discharging `BorelConeTheorem`.
-`aboveIdentityOnCone_of_fibreLabel` already connects these two obligations to
-the main conclusion. The original `countableToOne_partOne_of_steifer`
-declaration retains its two explicit inputs; the coordinate-space route does
-not claim to instantiate its literal standard-`fairCoin` hypothesis.
+The next substantive work is discharging `BorelConeTheorem`.
+`countableToOne_partOne_of_borelCone` already connects that one remaining
+obligation to the main countable-to-one conclusion. The original
+`countableToOne_partOne_of_steifer` declaration retains its two explicit
+inputs; the coordinate-space route does not claim to instantiate its literal
+standard-`fairCoin` hypothesis.

@@ -16,29 +16,27 @@ for finite-coordinate events, and the passage to arbitrary Borel events.
 It supplies a finite-prefix predictor compiled into an actual oracle program,
 primitive-recursive shuffles, and a recursive majority decoder with fair
 simulation of possibly diverging children. These now prove the sufficient
-position-space range bound **given a separating Borel fibre label**.
+position-space range bound for **Borel countable-to-one invariant maps**, using
+a checked port of Lusin–Novikov to construct the required fibre label.
 
 ## Status
 
-**The main theorem is conditional.** Its two explicit inputs are:
+**The main cone theorem is conditional only on `BorelConeTheorem`.**
+The new `countableToOne_partOne_of_borelCone` assumes Borelness, countable
+fibres, and Turing invariance, together with Martin's Borel cone dichotomy.
+The quantitative position-space bound, Borel fibre-label existence, recursive
+decoder, and cofinality argument are proved in the project.
 
-1. `SteiferLemma`: Steifer's Lemma 3.1, asserting that for every base `b`, the
-   fair-coin probability of `b ≤_T f(b ⊕ z)` exceeds `7/8`.
-2. `BorelConeTheorem`: Martin's cone dichotomy for Borel Turing-invariant sets.
+`BorelConeTheorem` is an explicitly supplied proposition, not an axiom.
+Discharging it from Borel determinacy and effective strategy coding is the
+remaining step. This repository does **not** yet contain an unconditional
+formalization of the full cone conclusion, Steifer's nonuniversality theorem,
+or full Martin's Conjecture.
 
-These are definitions of propositions supplied as theorem arguments. Neither
-has been proved here, and neither is declared as an axiom. This repository does
-**not** yet contain an unconditional formalization of the countable-to-one
-theorem, of Steifer's nonuniversality theorem, or of full Martin's Conjecture.
-
-For the selected direct route, `position_range_bound_of_label` now proves the
-fixed-base probability bound in the coded position space from a supplied
-Borel fibre label. `aboveIdentityOnCone_of_fibreLabel` gives the cone conclusion
-from a global separating Borel fibre label and `BorelConeTheorem`; it has no
-quantitative range lemma or decoder assumption. The remaining obligations
-are existence of the label from countable fibres (Lusin–Novikov) and the
-cone-theorem bridge from Borel determinacy. The position-space bound does not
-assert the literal standard-`fairCoin` statement in `SteiferLemma`.
+The original `countableToOne_partOne_of_steifer` API retains explicit
+`SteiferLemma` and `BorelConeTheorem` arguments. The new direct route uses a
+sufficient position-space estimate and does not instantiate the literal
+standard-`fairCoin` statement in `SteiferLemma`.
 
 The library compiles on Lean and Mathlib **v4.36.0**. Its Lean source
 contains no `sorry`, `admit`, custom axiom declarations, or `native_decide`.
@@ -86,6 +84,12 @@ with no `sorryAx` or project-specific axioms.
 | Recovery of every base bit on the good set | `Decoder.decode_goodAll` | Proved by induction |
 | Quantitative position-space range bound | `position_range_bound_of_label` | Proved given an explicit separating Borel label |
 | Cone conclusion from Borel fibre labeling | `aboveIdentityOnCone_of_fibreLabel` | Proved given a global Borel label and `BorelConeTheorem` |
+| Continuous-map Lusin–Novikov dichotomy | `Descriptive.LusinNovikov.lusin_novikov` | Gordon's proof ported and checked |
+| Compatible Polish topology making a Borel map continuous | `Descriptive.exists_polish_continuous` | Proved using Mathlib refinement |
+| Borel fibre labels from countable fibres | `Descriptive.exists_fibreLabel_of_countable_fibres` | Proved on standard Borel spaces |
+| Quantitative range bound for countable-to-one maps | `countableToOne_position_range_bound` | Proved without a label or range-lemma assumption |
+| Cofinality of the above-identity set | `cofinal_aboveIdentity_of_countableToOne` | Proved without determinacy |
+| Countable-to-one Part I from the Borel cone theorem | `countableToOne_partOne_of_borelCone` | Only the cone theorem remains explicit |
 | Position-space bound implies the cone conclusion | `aboveIdentityOnCone_of_positionBound` | Proved from that bound and the Borel cone theorem |
 
 For the final cone deduction, the checked quantitative conclusion is a lower bound of `3/4`
@@ -145,7 +149,7 @@ For the concrete application, set `F(z)=f(b⊕encodeCoordinates(z))` and
 separating points in each fibre of `F` makes `D` a Borel injection with
 `D(z)≡_T F(z)`. It then constructs the predictor of all 64 `D(shuffleChild s z)`
 with one exceptional set of measure below `1/32`. **Existence of the separating
-Borel label from countable fibres is still the Lusin–Novikov obligation.**
+Borel label from countable fibres is now proved by the Lusin–Novikov port.**
 
 The canonical coordinate coding places bits at their codes and puts `false`
 at unused natural positions. Its distribution `positionCoin` is the pushforward
@@ -194,16 +198,36 @@ the resulting theorem is
 explicit separating Borel label for the fibres of `F`. It assumes neither the
 decoder nor the quantitative bound. From one global Borel fibre label for
 `f`, `aboveIdentityOnCone_of_fibreLabel` supplies the labels at every base and
-applies the existing Fubini/cone deduction. **Existence of that global label
-from countable fibres and the Borel cone theorem remain to be proved.**
+applies the existing Fubini/cone deduction. **The global label is now constructed
+from countable fibres; only the Borel cone theorem remains an external input.**
+
+### Checked Borel fibre-label milestone
+
+Connor Gordon's continuous-map Lusin–Novikov proof is ported into three
+modules: the sigma-ideal/null-family argument, the geometric decomposition,
+and the splitting/Cantor-scheme dichotomy. It proves that a continuous map
+between the relevant Polish spaces has either a countable Borel cover by
+sets of injectivity or an injective Cantor-space image inside one fibre.
+Countable fibres exclude the latter alternative.
+
+Mathlib's Polish topology refinement makes a Borel map continuous while
+preserving the Borel sets. On the resulting countable cover, assign each
+point the least index of a piece containing it. This is a measurable
+natural-valued label separating every fibre. Thus
+`exists_fibreLabel_of_countable_fibres` applies to any measurable map with
+countable fibres between standard Borel spaces.
+
+`countableToOne_position_range_bound` combines that label with the checked
+quantitative proof, and `cofinal_aboveIdentity_of_countableToOne` applies
+Fubini. Neither theorem assumes determinacy or a quantitative range lemma.
 
 ## Main theorem
 
-The declaration has the following form, with the substantial inputs visible:
+The selected main declaration now has only one substantial external input:
 
 ```lean
-theorem countableToOne_partOne_of_steifer
-    (hSteifer : SteiferLemma) (hcone : BorelConeTheorem)
+theorem countableToOne_partOne_of_borelCone
+    (hcone : BorelConeTheorem)
     (f : Oracle → Oracle) (hf : Measurable f)
     (hcountable : CountableToOne f) (hinv : TuringInvariant f) :
     AboveIdentityOnCone f
@@ -214,10 +238,10 @@ total characteristic functions, and measurability uses the usual Borel
 structure on Cantor space. Invariance means preservation of Turing equivalence;
 no uniformity or preservation of the reducibility ordering is assumed.
 
-The deduction uses Steifer's Lemma 3.1 **as stated for countable-to-one maps**.
-There is no need to replace the map by an injection first. See
-[the proof and roadmap](docs/Proof-and-roadmap.md) for the short Fubini argument
-and the distinction between the mathematical conclusion and the formal status.
+The range-bound proof constructs the Borel fibre label, the tagged predictor,
+and the actual decoder. The final deduction applies the explicit Borel cone
+theorem to the proved cofinal above-identity set. See
+[the proof and roadmap](docs/Proof-and-roadmap.md) for the full dependency path.
 
 ## Build and audit
 
@@ -233,22 +257,17 @@ lake env lean scripts/Audit.lean
 depends only on Mathlib and its inherited packages; neither `klr`, `tt-auto`,
 nor an external determinacy project is a Lake dependency.
 
-## Next milestones
+## Remaining milestone
 
-1. Integrate a checked Lusin–Novikov theorem for the countable-fibre labeling
-   used by the tagged predictor. Mathlib's Lusin–Souslin theorem is already
-   used for prediction from the resulting injective observation.
-2. Derive the Borel cone theorem from a port of the existing Borel determinacy
-   formalization, including the computability of plays from coded strategies.
+Derive the Borel cone theorem from a port of the existing Borel determinacy
+formalization, including the computability of plays from coded strategies.
+The quantitative range bound and cofinality are complete for Borel
+countable-to-one invariant maps.
 
-The analytic contraction, effective shuffle coding, uniform predictor,
-recursive decoder, and probability estimate from a Borel fibre label are
-complete. The original implication from `SteiferLemma` remains available;
-the selected direct route now proves the sufficient position-space bound
-from the explicit label. The literal standard-`fairCoin` version is not proved.
-The mathematical claim of a proof in ZF+DC is also separate from this ordinary
-classical Lean/Mathlib development; no formal analysis of foundational strength
-is claimed.
+The literal standard-`fairCoin` `SteiferLemma` proposition is not instantiated
+by the position-space route. The mathematical claim of a proof in ZF+DC is
+also separate from this ordinary classical Lean/Mathlib development; no
+formal analysis of foundational strength is claimed.
 
 ## Provenance and references
 
@@ -270,6 +289,13 @@ the Apache-2.0 projects:
   `3190d8d1a78e709297423d1343f68395127be5de`: explicit program encoding and the
   topology of oracle evaluation. The finite-tree encoding retains Kyle
   Miller's copyright and attribution.
+
+The descriptive-set-theoretic modules retain Connor Gordon's Apache-2.0
+copyright and proof from
+[crgordon0/LusinNovikovLean](https://github.com/crgordon0/LusinNovikovLean),
+commit `0f35b27d7c8f86dc17cc87085e399e9957bf6541`. Its single file is split
+into three modules and updated for the pinned Mathlib APIs. The topology
+refinement and least-piece labeling bridges are added here.
 
 The Fubini consequence and Walsh-based finite-support formulation were proposed
 in the accompanying Claude draft dated December 9, 2026. This project simplifies
