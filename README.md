@@ -286,6 +286,20 @@ by the position-space route. The mathematical claim of a proof in ZF+DC is
 also separate from this ordinary classical Lean/Mathlib development; no
 formal analysis of foundational strength is claimed.
 
+## Palomar submission package
+
+The repository includes a small Mathlib-only `Challenge.lean`, its proved
+`Solution.lean`, `comparator.json`, and `formalization.yaml`. The single
+advertised declaration is `PalomarMartin.countableToOne_partOne`. The
+Challenge contains one isolated theorem-template hole; the proved library
+does not import it and has no proof admissions.
+
+The [Palomar preparation notes](docs/palomar.md) give the exact claim,
+verification commands, current pinned full-preflight workflow, provenance,
+and submission fields. Use a public 40-character commit covered by a passing
+full preflight. Preparation and verification are separate from Palomar
+registration; no registry identifier is claimed by this package.
+
 ## Provenance and references
 
 The small computability modules are adapted, with their proofs retained, from

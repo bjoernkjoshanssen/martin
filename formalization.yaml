@@ -1,0 +1,205 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/mathlib-initiative/formalization.yaml/main/schema/formalization.schema.json
+version: "v0.4"
+
+project:
+  name: "The Borel countable-to-one case of Martin's Conjecture Part I"
+  description: >-
+    Every Borel countable-to-one function on Cantor space that preserves
+    Turing equivalence is above the identity on a Turing cone: there is a
+    real b such that x computes b implies that f(x) computes x. The
+    formalization uses Mathlib's actual Turing reducibility and assumes
+    neither uniform invariance nor preservation of the reducibility ordering.
+    It adapts Steifer's quantitative range argument, proves cofinality by
+    Fubini, and applies the Borel cone theorem. The required Lusin-Novikov
+    and Borel determinacy proofs are ported into the development, and the
+    computability and measure estimates are proved without additional
+    mathematical hypotheses.
+  authors:
+    - "Bjørn Kjos-Hanssen"
+  license: "Apache-2.0"
+  responsible_maintainers:
+    - "Bjørn Kjos-Hanssen"
+
+classification:
+  arxiv: ["math.LO"]
+  msc2020: ["03D28", "03E15", "03B35"]
+
+sources:
+  - title: "On the nonuniversality of Turing equivalence"
+    authors:
+      - "Tomasz Steifer"
+    id: "arXiv:2612.13960v1"
+    type: "preprint"
+    location: "https://arxiv.org/abs/2612.13960v1; especially Lemma 3.1"
+    relationship: "adapts"
+    note: >-
+      The quantitative range argument is adapted to a sufficient product
+      measure on rational-coordinate configurations. Fubini cofinality and
+      Borel determinacy then give the stated countable-to-one cone result.
+      The project does not formalize the paper's nonuniversality theorem
+      or its analysis in ZF with dependent choice. No source-author
+      participation or endorsement is documented in this development.
+    author_endorsement: "other"
+  - title: "Martin's Conjecture Part I for countable-to-one functions"
+    id: "martin_part1_countable_to_one.pdf, supplied by the maintainer on 9 December 2026"
+    type: "unpublished AI-assisted note"
+    relationship: "adapts"
+    note: >-
+      A Claude-produced draft supplied by the maintainer proposed the Fubini
+      consequence and Walsh-based finite-support formulation. This note is
+      preparatory mathematical input, not an independently reviewed source.
+      Its exact model version was not recorded. The complete checked
+      argument and the proof adaptations are documented in this repository.
+  - title: "A formalization of Borel determinacy in Lean"
+    authors:
+      - "Sven Manthe"
+    id: "arXiv:2502.03432"
+    type: "paper"
+    location: "https://arxiv.org/abs/2502.03432"
+    relationship: "background"
+    note: >-
+      Background for the Borel determinacy proof ported from the associated
+      Lean repository identified under related_formalizations. This project
+      adds effective binary-strategy coding and the Turing-cone deduction.
+
+related_formalizations:
+  - id: "https://github.com/crgordon0/LusinNovikovLean/tree/0f35b27d7c8f86dc17cc87085e399e9957bf6541"
+    relationship: "adapts"
+    note: >-
+      Connor Gordon's Apache-2.0 Lusin-Novikov proof is retained, split into
+      three modules, and ported to Lean/Mathlib 4.36.0. Compatible Polish
+      refinement and measurable natural-number fibre labels are added here.
+  - id: "https://github.com/sven-manthe/A-formalization-of-Borel-determinacy-in-Lean/tree/42bc874b2357ca7e7573b31854a0d09761e11e41"
+    relationship: "adapts"
+    note: >-
+      The 32-module dependency closure of Sven Manthe's Apache-2.0 Borel
+      determinacy proof is ported into Martin/Determinacy/BorelDet. The
+      actual proof is included; determinacy is not an assumed axiom.
+  - id: "https://github.com/bjoernkjoshanssen/klr/tree/805216b492edfdd775969121f50e5eb5df8dcf64"
+    relationship: "adapts"
+    note: "Boolean-oracle helpers, joins, and fair-coin definitions; Apache-2.0."
+  - id: "https://github.com/bjoernkjoshanssen/klr/tree/81f5fef2de3142aad714624033a5aa4f12031a6b"
+    relationship: "adapts"
+    note: "Canonical rational coding from Klr/ComputableRational.lean; Apache-2.0."
+  - id: "https://github.com/bjoernkjoshanssen/klr/tree/24cb44d7239f908a614b148692ad4a7d433e0694"
+    relationship: "adapts"
+    note: >-
+      Relative search, parametric evaluation, and finite-oracle simulation
+      helpers; Apache-2.0. The recursive decoder is proved in this project.
+  - id: "https://github.com/bjoernkjoshanssen/tt-auto/tree/3190d8d1a78e709297423d1343f68395127be5de"
+    relationship: "adapts"
+    note: >-
+      Explicit program encoding and topology of oracle evaluation;
+      Apache-2.0. The finite-tree encoding retains Kyle Miller's attribution.
+      No degree-rigidity theorem is used.
+
+status:
+  scope: >-
+    The single compared theorem is the Borel countable-to-one case of
+    Part I of Martin's Conjecture for functions from Cantor space to itself.
+    Countable-to-one means countable literal fibres. Invariance means
+    preservation of Turing equivalence, without a uniformity requirement.
+    The conclusion holds on a Turing cone. Lusin-Novikov, the quantitative
+    range estimate, Fubini cofinality, Borel determinacy, and effective
+    strategy coding are proved dependencies. Full Martin's Conjecture,
+    Part II, the optional single-real almost-everywhere strengthening,
+    Steifer's nonuniversality theorem, and a foundational-strength analysis
+    over ZF with dependent choice are outside the result. Palomar
+    registration and independent human peer review are not claimed.
+  # Counts exclude the single deliberate theorem-template hole in Challenge.
+  sorry_count: 0
+  sorry_in_definitions: 0
+  axioms: ["propext", "Classical.choice", "Quot.sound"]
+  main_results:
+    - declaration: "Martin.countableToOne_partOne"
+      file: "Martin/Main.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      comparator_config: "comparator.json"
+      literature_dependencies: []
+
+automation:
+  methods:
+    - method: "agent"
+      models: ["GPT-6 Astra Pro"]
+      framework: "ChatGPT with parallel coding and mathematical-review agents"
+      tool_setup: >-
+        Lean/Mathlib 4.36.0, shell and GitHub tools, Lean tactics, project-wide
+        axiom audits, and Comparator preparation. Agents developed and
+        compiled the proofs, ported the cited libraries, and reviewed
+        definitions, quantifier order, computability, and theorem interfaces.
+      cost:
+        wall_time: "Not tracked; development spanned several interactive sessions."
+        spend_usd: "Subscription-based; task-specific spend not tracked."
+        hardware: "Hosted Linux execution environment."
+      prompting_notes: >-
+        The maintainer requested the main countable-to-one cone result by
+        the most economical direct route, excluding the optional
+        almost-everywhere strengthening. Agents retained explicit hypotheses
+        until their proofs were supplied, used actual Turing reducibility,
+        and completed the selected theorem without proof admissions.
+    - method: "other"
+      models: ["Claude (exact model version not recorded)"]
+      framework: "Preparatory mathematical conversation and supplied draft"
+      tool_setup: >-
+        The maintainer supplied a Claude-produced note proposing the
+        countable-to-one consequence and discussing possible formalization.
+        The Lean development was checked independently of those suggestions.
+  spend_usd: "Not tracked."
+  notes: >-
+    Bjørn Kjos-Hanssen supplied the mathematical question, research direction,
+    feedback, repository maintenance, and approval to merge the completed
+    result and prepare this entry. AI agents generated and revised the new
+    Lean proofs, ports, and documentation. GPT-6 Astra Pro is the recorded
+    model for completion and registry preparation; exact per-turn identifiers
+    for every earlier session were not separately logged. AI systems are
+    disclosed here rather than listed as human project authors.
+
+fidelity:
+  divergences: >-
+    The quantitative proof uses a sufficient measure on explicitly coded
+    rational-coordinate configurations; its pushforward is not identified
+    with ordinary fair-coin measure. It therefore does not instantiate the
+    literal standard-fairCoin SteiferLemma API retained in the repository.
+    Finite-coordinate Walsh variance estimates and Borel approximation
+    supply the majority contraction. The decoder fairly simulates partial
+    child computations, and the Fubini argument on pairs gives cofinality
+    directly. These adaptations introduce no extra hypothesis in the
+    compared cone theorem. The two descriptive-set-theoretic proof ports
+    retain their mathematical content and source attribution. The proof
+    uses ordinary classical Lean foundations; no ZF+DC strength claim is made.
+
+review:
+  status: "agent-reviewed"
+  reviewers: []
+  notes: >-
+    Separate related AI agents reviewed the actual Turing-reducibility and
+    Borel definitions, fibre labels, program uniformity, partial decoder
+    semantics, measure estimates, strategy coding, and final theorem scope.
+    The proof development was built and axiom-audited locally. The maintainer
+    reviewed progress and approved the proof merge. These checks are not
+    independent human peer review and do not constitute Palomar registration.
+    Comparator and full preflight outcomes are recorded in the repository's
+    CI runs for the exact commit, separately from the mathematical review.
+
+alignment:
+  namespace: "PalomarMartin"
+  statements:
+    - source: "Countable-to-one cone consequence of Steifer's quantitative argument"
+      lean: "PalomarMartin.countableToOne_partOne"
+      module: "Solution"
+      status: "proved"
+      note: >-
+        A wrapper around Martin.countableToOne_partOne. Challenge imports
+        Mathlib alone and independently fixes the full project-specific
+        definition closure of the theorem statement. Solution imports the
+        completed development. The only hypotheses on f are Borelness,
+        countable literal fibres, and preservation of Turing equivalence.
+
+acknowledgements: >-
+  The quantitative argument is due to Tomasz Steifer. The Lusin-Novikov and
+  Borel determinacy ports retain Connor Gordon's and Sven Manthe's source
+  attribution. The project uses Lean, Mathlib, and the other credited
+  Apache-2.0 formalizations; their contributors are acknowledged. Preparation
+  follows the current Palomar submission standard and the earlier KLR entry
+  layout. Cited sources and dependencies retain their own licences.
