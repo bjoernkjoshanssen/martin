@@ -109,9 +109,9 @@ Changing finitely many bits of `z` preserves the degree of `b⊕z`, and therefor
 also the degree of its image under `f`. The displayed event is a tail event,
 so the zero-one law makes its probability equal to one.
 
-These last two measure steps are mathematically straightforward but are not
-yet included in the Lean proof. They are also unnecessary for the cone
-conclusion. Ordinary measure one by itself would not justify a cone: the
+These last two measure steps are outside the selected Lean formalization
+path, since they are unnecessary for the cone conclusion. Ordinary measure
+one by itself would not justify a cone: the
 essential feature here is that the construction works over **every base**.
 
 ## Local countability and the exact remaining problem
@@ -168,7 +168,7 @@ cone; the injective case gives above-identity behaviour. This is an inference
 from the proposed new theorem, not an assertion that the question is solved.
 The pointed-perfect-tree corollary has not yet been formalized in this project.
 
-## What the checked color estimate contributes
+## The checked shuffle-contraction milestone
 
 For a set `X`, a coloring `color : X → Fin 64`, and injections `σ_s : X → X`,
 assume
@@ -190,38 +190,117 @@ Separating the incoming term indexed by the target color from the other 63
 terms yields two energy counts: `63‖φ‖²` and `‖φ‖²`. Cauchy–Schwarz then gives
 `2·63+126=252`.
 
-In the proposed analytic proof, `X` becomes the collection of nonempty finite
-sets of positions in `ℤ×ℚ`, colored by their largest rational column. The
-Walsh characters transfer the finite-support estimate to
+### Explicit shuffles
+
+The implementation uses `Position = ℤ × ℚ` and the color
+`columnColor(q) = floor(q) mod 64`. This is the paper's column coloring after
+rescaling the rational coordinate by 64. For color `s`, put
+
+\[
+t=\left\lfloor\frac{q-s}{64}\right\rfloor,
+\qquad a=64t+s,\qquad r=q-a\in[0,64).
+\]
+
+The column shuffle is
+
+\[
+p_s(q)=
+\begin{cases}
+a+1+63r,&r<1,\\
+a+64+(r-1)/63,&r\ge1.
+\end{cases}
+\]
+
+Thus it expands the interval of color `s` onto the other 63 colors and
+compresses those 63 intervals into the next interval of color `s`. Lean checks
+its strict monotonicity, an explicit inverse, and the exact color-toggle rule.
+The full position permutation is `σ_s(k,q) = (k+1,p_s(q))`.
+
+Now `X` is the collection of nonempty finite sets of positions, colored by
+their largest rational column. Since each column shuffle is increasing, the
+same color-toggle rule holds on these supports. The declarations
+`columnShuffle_color` and `supportShuffle_color` prove both levels of the rule.
+Every `shuffleChild s z = z ∘ σ_s` preserves the independent fair-bit measure;
+this follows from Mathlib's infinite-product reindexing theorem.
+
+### Finite Walsh expansion and variance
+
+For a finite set of positions `S`, the Walsh character is
+
+\[
+\chi_S(z)=\prod_{i\in S}(-1)^{z(i)}.
+\]
+
+The new code proves exact orthogonality, zero mean for nonempty supports,
+and Parseval's identity for finite expansions. On a finite Boolean cube,
+orthogonality gives linear independence, and the cardinality of the family
+equals the dimension of the function space. This constructs a basis and
+proves that every centered finite-coordinate function has an expansion using
+only nonempty supports. No Fourier expansion is assumed as an external input.
+
+Reindexing a character moves its support in the same direction:
+`χ_S(z ∘ σ_s) = χ_{σ_s[S]}(z)`. The checked coefficient estimate therefore gives,
+for each finite-coordinate event `B`,
 
 \[
 \operatorname{Var}(N)\le252q(1-q),
 \qquad N(z)=\#\{s:L_s(z)\in B\},\quad q=\lambda(B).
 \]
 
-For `q≤1/8`, the event `N≥32` has squared deviation at least `24²`, giving
-probability at most `252q/576=7q/16≤q/2`. This contraction stabilizes the
-majority decoder's error through arbitrarily many levels.
+Here `N` is the sum of the 64 event indicators; no independence between the
+children is asserted or used. The original centered indicator has squared
+integral `q(1-q)`, which is also proved in the development.
 
-Only the finite-support estimate is formalized at present. The shuffles,
-Walsh transfer, Borel approximation, predictor, and decoder still have to be
-connected to it. Checking the constant does not certify the whole proof.
+### Direct extension of contraction to Borel events
+
+A direct calculation for `q≤1/8` would use the deviation `24` on the event
+`N≥32`. To pass to Borel sets economically, the implementation leaves a little
+room for approximation: for a cylinder of measure at most `9/64`, that deviation
+is at least `23`. Markov's inequality for the centered square gives
+
+\[
+\mu\{N\ge32\}\le\frac{252q}{529}.
+\]
+
+Given a Borel event `B`, choose a finite-coordinate cylinder `C` with
+`δ = μ(B △ C)` arbitrarily small. The two majority events can differ only
+when some child lies in `B △ C`. Measure preservation and the union bound
+give an error of at most `64δ`; also `|μ(C)-μ(B)|≤δ`. For `μ(B)≤1/8`, take
+`δ<1/64` and let `δ` tend to zero. This yields
+
+\[
+\mu\bigl\{z:\#\{s:L_s(z)\in B\}\ge32\bigr\}
+\le\frac{252}{529}\mu(B)\le\frac12\mu(B).
+\]
+
+The theorem `shuffle_majority_contraction` and its extended-nonnegative-real
+wrapper are fully checked for the explicit shuffles. Their only hypotheses
+are that `B` is measurable and `μ(B)≤1/8`. For the countable coordinate space
+`ℤ×ℚ`, the product measurable structure is the usual Borel structure.
+
+This route needs neither an infinite Walsh series nor a general Borel variance
+theorem. It also handles `μ(B)=0` directly through the same approximation
+argument. The contraction is ready to control a decoder's error across levels;
+the predictor and effective recursive decoder still need to be built.
 
 ## Practical roadmap
 
 ### Measure-theoretic core
 
-The next self-contained target is the shuffle variance/contraction lemma.
-It needs explicit computable increasing permutations of `ℚ`, their color
-rule, orthonormal Walsh characters, and approximation of Borel sets by finite
-cylinders. Mathlib supplies the general measure and Hilbert-space framework.
+The shuffle-contraction milestone is complete, using only Mathlib as an
+external dependency. Its finite-dimensional Walsh proof and cylinder
+approximation avoid additional Hilbert-space infrastructure.
 
 The predictor needs Lusin–Souslin in the injective case, which is available
 in Mathlib. Countable fibres require a Borel labeling, traditionally obtained
 from Lusin–Novikov. The recursive decoder must be tied to an actual oracle
 program that fairly simulates possibly diverging child computations. The
 existing oracle-code and finite-simulation developments in the `klr` project
-are useful sources, but a decoder proof is still required.
+are useful sources, but a decoder proof is still required. The shuffle maps
+and their inverses have explicit executable Lean definitions; a proof of their
+computability in the project's chosen coding of rational positions is also
+still needed. These effectiveness statements are distinct from the checked
+measure-theoretic contraction.
 
 ### Lusin–Novikov
 
@@ -259,6 +338,9 @@ Borel determinacy. The direct Fubini argument above avoids importing this
 stronger theorem or its foundational assumptions. See
 [Lutz–Siskind, §3.2](https://arxiv.org/html/2305.19646v3#S3.SS2).
 
-The full project looks feasible as a sequence of concrete milestones. The
-largest new proof obligations are the analytic contraction and the effective
-decoder, followed by integration of the descriptive-set-theoretic inputs.
+The full project looks feasible as a sequence of concrete milestones. With
+the analytic contraction checked, the next substantive work is the
+finite-table predictor and effective decoder, together with the required
+countable-fibre labeling and the Borel cone-theorem bridge. The main
+`countableToOne_partOne_of_steifer` declaration remains conditional on its two
+explicit inputs until those connections are completed.

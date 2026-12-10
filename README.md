@@ -6,10 +6,13 @@ This Lean 4 project investigates the following consequence of Tomasz Steifer's
 > If `f : 2^ℕ → 2^ℕ` is Borel, countable-to-one, and preserves Turing equivalence,
 > then `x ≤_T f(x)` on a Turing cone.
 
-The initial development proves the deduction from Steifer's lemma to this
-conclusion, using actual Turing reducibility backed by Mathlib. Independently,
-it proves the finite-support estimate with constant **252** that underlies one
-approach to the quantitative lemma.
+The development proves the deduction from Steifer's lemma to this conclusion,
+using actual Turing reducibility backed by Mathlib. It also proves the analytic
+majority-contraction lemma for explicit rational-column shuffles: if a Borel
+error event has probability at most `1/8`, the event that at least 32 of its 64
+shuffled children are errors has at most half that probability. This includes
+the shuffle construction, finite Walsh expansion, the **252** variance bound
+for finite-coordinate events, and the passage to arbitrary Borel events.
 
 ## Status
 
@@ -24,7 +27,7 @@ has been proved here, and neither is declared as an axiom. This repository does
 **not** yet contain an unconditional formalization of the countable-to-one
 theorem, of Steifer's nonuniversality theorem, or of full Martin's Conjecture.
 
-The initial library compiles on Lean and Mathlib **v4.36.0**. Its Lean source
+The library compiles on Lean and Mathlib **v4.36.0**. Its Lean source
 contains no `sorry`, `admit`, custom axiom declarations, or `native_decide`.
 The audit in `scripts/Audit.lean` reports kernel dependencies separately from
 the substantial assumptions visible in each theorem statement.
@@ -48,13 +51,44 @@ with no `sorryAx` or project-specific axioms.
 | Countable-to-one only on one cone | `countableToOneOn_cone_partOne_of_steifer` | Proved from the same inputs |
 | Exact remaining constant-or-countable-fibres dichotomy | `borelPartOne_iff_countableDichotomy` | Proved from the same inputs |
 | Finite-support color estimate | `Combinatorics.energy_colorOperator_le` | Proved independently, without either input |
+| Explicit rational-column shuffles and their inverses | `Combinatorics/Shuffles.lean` | Constructed, with the color rule proved |
+| Walsh orthogonality, mean zero and finite Parseval identity | `Measure/Walsh.lean` | Proved |
+| Expansion of centered finite-coordinate functions | `Walsh.exists_expansion_of_cylinder_mean_zero` | Proved from a finite-dimensional basis |
+| Variance bound for finite-coordinate events | `Measure.cylinder_childCount_variance_le` | Proved from the color rule |
+| Extension of majority contraction to Borel events | `Measure.majority_contraction_of_cylinder_variance` | Proved by cylinder approximation |
+| Majority contraction for the concrete shuffles | `shuffle_majority_contraction` | Proved without either main-theorem input |
 
 The quantitative conclusion currently formalized is a lower bound of `3/4`
 on the **product space of pairs** `(u,v)` for which
 `b ⊕ (u ⊕ v) ≤_T f(b ⊕ (u ⊕ v))`. This suffices for cofinality. The stronger
 single-real, almost-everywhere conclusion is explained in the mathematical
-notes but is not yet formalized: the interleaving measure identity and the
-zero-one upgrade are not in the current dependency chain.
+notes but is outside the selected formalization path. The target is the cone
+conclusion, and neither an interleaving measure identity nor a zero-one upgrade
+is needed for that deduction.
+
+### Checked analytic milestone
+
+The coordinate space is `Position = ℤ × ℚ`, with independent fair bits. For the
+64 explicitly defined position permutations `positionShuffle s`, write
+`shuffleChild s z = z ∘ positionShuffle s`. Then the new theorem says
+
+\[
+\mu(B)\le\frac18
+\quad\Longrightarrow\quad
+\mu\bigl\{z:\#\{s:\operatorname{shuffleChild}_s(z)\in B\}\ge32\bigr\}
+\le\frac{\mu(B)}2.
+\]
+
+Its only hypotheses are measurability of `B` and the displayed smallness bound.
+The shuffles, their measure preservation, the Walsh expansion, and the
+contraction estimate are proved, not supplied as assumptions. The children are
+not assumed independent.
+
+The economical route proves variance only for finite-coordinate events, then
+approximates a Borel event in symmetric-difference measure. A general Borel
+variance theorem is not needed. The explicit shuffle formulas and inverses are
+ordinary Lean definitions; a theorem expressing their effectiveness in the
+project's oracle-program encoding is still required for the later decoder.
 
 ## Main theorem
 
@@ -94,20 +128,18 @@ nor an external determinacy project is a Lake dependency.
 
 ## Next milestones
 
-1. Define the rational-column shuffles and their color rule, then transfer the
-   checked finite-support estimate to the Walsh expansion and the variance
-   estimate for Borel sets.
-2. Prove the finite-table predictor and the recursive majority decoder, with
+1. Prove the finite-table predictor and the recursive majority decoder, with
    correct treatment of partial child computations. Connect these to the
-   quantitative `SteiferLemma`.
-3. Integrate a checked Lusin–Novikov theorem for the countable-fibre labeling
-   used by the core proof, or first complete the injective case using
-   Mathlib's Lusin–Souslin theorem.
-4. Derive the Borel cone theorem from a port of the existing Borel determinacy
+   quantitative `SteiferLemma`, including effective coding of the shuffles.
+2. Integrate a checked Lusin–Novikov theorem for the countable-fibre labeling
+   used by the predictor. Mathlib's Lusin–Souslin theorem is available for the
+   injective subcase, but the target remains the countable-to-one result.
+3. Derive the Borel cone theorem from a port of the existing Borel determinacy
    formalization, including the computability of plays from coded strategies.
 
-The independently checked color estimate is only one component of step 1.
-It has not yet discharged any part of the `SteiferLemma` argument automatically.
+The analytic contraction milestone is complete. Its connection to the
+predictor and decoder is still needed to prove `SteiferLemma`; the existing
+main theorem therefore continues to take that lemma as an explicit input.
 The mathematical claim of a proof in ZF+DC is also separate from this ordinary
 classical Lean/Mathlib development; no formal analysis of foundational strength
 is claimed.

@@ -15,7 +15,7 @@ The probability-space definitions are adapted from `Klr/Cantor.lean` in
 namespace Martin
 open MeasureTheory
 open Martin.Computability
-open scoped ENNReal
+open scoped ENNReal NNReal
 
 /-- A single unbiased bit. -/
 noncomputable def fairBit : Measure Bool :=
@@ -23,6 +23,22 @@ noncomputable def fairBit : Measure Bool :=
 
 instance : IsProbabilityMeasure fairBit := by
   unfold fairBit
+  infer_instance
+
+@[simp] theorem fairBit_singleton (b : Bool) : fairBit {b} = (1 / 2 : ℝ≥0∞) := by
+  cases b <;>
+    norm_num [fairBit, ProbabilityTheory.bernoulliMeasure_apply,
+      unitInterval.toNNReal, unitInterval.symm]
+  all_goals
+    change ((1 / 2 : ℝ≥0) : ℝ≥0∞) = (2 : ℝ≥0∞)⁻¹
+    norm_num
+
+/-- Independent unbiased bits on an arbitrary coordinate type. -/
+noncomputable def coinMeasure (ι : Type*) : Measure (ι → Bool) :=
+  Measure.infinitePi (fun _ : ι => fairBit)
+
+instance (ι : Type*) : IsProbabilityMeasure (coinMeasure ι) := by
+  unfold coinMeasure
   infer_instance
 
 /-- Independent unbiased bits, indexed by the natural numbers. -/
