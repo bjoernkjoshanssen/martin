@@ -1,0 +1,264 @@
+# The mathematical implication and its formalization
+
+## Precise conclusion
+
+Assume Steifer's Lemma 3.1 is correct. Then every Borel map
+`f : 2^ℕ → 2^ℕ` that preserves Turing equivalence and has countable point fibres
+satisfies `x ≤_T f(x)` on a cone. Countability of fibres is needed only on one
+cone, and a pointed-perfect-tree version follows as well.
+
+For a globally countable-to-one map there is also a stronger measure statement:
+for every fixed `b`, almost every fair-coin real `z` satisfies
+`b ⊕ z ≤_T f(b ⊕ z)`.
+
+This is the **Borel countable-to-one case of Part I**. It does not establish
+Part I for all Borel invariant maps, the unrestricted version under AD, or
+Part II. Countable-to-one means literal fibres over reals. Since each Turing
+degree is countable, the equivalent degree-fibre formulation agrees in the
+usual setting with dependent choice.
+
+The proof below verifies the implication from the lemma. Steifer's preprint
+and the accompanying proposed argument are new and have not acquired the
+status of independently refereed theorems. No gap was identified in the present
+review, which is not a substitute for a full formalization of the core lemma.
+
+## Direct proof from the stated lemma
+
+Write `λ` for fair-coin measure. The sole new input from Steifer is his Lemma 3.1:
+
+\[
+\forall a\quad
+\lambda\{w:a\le_T f(a\oplus w)\}>\frac78.
+\tag{S}
+\]
+
+It already applies to countable-to-one maps. Injectivizing the map and proving
+a generalized version of the lemma are unnecessary for this deduction.
+
+Fix an arbitrary real `b`. For independent fair-coin reals `u,v`, put
+
+\[
+X=b\oplus(u\oplus v),
+\]
+
+and consider the two sets
+
+\[
+S_0=\{(u,v):b\oplus u\le_T f(X)\},\qquad
+S_1=\{(u,v):b\oplus v\le_T f(X)\}.
+\]
+
+Both sets are jointly Borel. The Turing reducibility relation is Borel, the
+join maps are continuous, and `f` is Borel. Joint measurability, not merely
+measurability of separate sections, is what permits the next step.
+
+For fixed `u`, apply (S) at the base `a=b⊕u`. Associativity of join modulo
+Turing equivalence gives
+
+\[
+(b\oplus u)\oplus v\equiv_T b\oplus(u\oplus v).
+\]
+
+Since `f` preserves equivalence, the `v`-section of `S₀` has measure greater
+than `7/8`. Applying the same reasoning with fixed `v`, and also commuting the
+two inner joins, proves the corresponding assertion for the `u`-sections of
+`S₁`. Fubini therefore gives
+
+\[
+(\lambda\times\lambda)(S_0)>\frac78,\qquad
+(\lambda\times\lambda)(S_1)>\frac78.
+\]
+
+Inclusion-exclusion implies
+
+\[
+(\lambda\times\lambda)(S_0\cap S_1)>\frac34.
+\]
+
+At every point in this intersection, `f(X)` computes `b`, `u`, and `v`, so
+
+\[
+b\oplus(u\oplus v)\le_T f\bigl(b\oplus(u\oplus v)\bigr).
+\]
+
+In particular the Borel invariant set
+
+\[
+A=\{x:x\le_T f(x)\}
+\]
+
+meets the cone above `b`. Since `b` was arbitrary, `A` is cofinal. Martin's
+Borel cone theorem says that either `A` or its complement contains a cone.
+Cofinality excludes the latter, so `A` contains a cone.
+
+The Lean proof deliberately uses the weaker bounds `≥7/8` and `≥3/4`, since
+these already give a nonempty intersection. It proves this product-space
+bound, cofinality, and the final conditional cone conclusion using actual
+Turing reductions.
+
+### The stronger almost-everywhere statement
+
+Interleaving sends two independent fair-coin sequences to one fair-coin
+sequence. Consequently the product-space calculation gives
+
+\[
+\lambda\{z:b\oplus z\le_T f(b\oplus z)\}>\frac34.
+\]
+
+Changing finitely many bits of `z` preserves the degree of `b⊕z`, and therefore
+also the degree of its image under `f`. The displayed event is a tail event,
+so the zero-one law makes its probability equal to one.
+
+These last two measure steps are mathematically straightforward but are not
+yet included in the Lean proof. They are also unnecessary for the cone
+conclusion. Ordinary measure one by itself would not justify a cone: the
+essential feature here is that the construction works over **every base**.
+
+## Local countability and the exact remaining problem
+
+Suppose `f` is countable-to-one on the cone above `a`. Define
+
+\[
+g(z)=f(a\oplus z).
+\]
+
+Joining a fixed base is injective, so `g` is globally countable-to-one. It is
+also Borel and invariant. Apply the global theorem to `g` and then restrict
+to a cone above both `a` and its resulting base. There `a⊕x≡_T x`, so
+`x≤_T g(x)≡_T f(x)`. This local deduction is formalized.
+
+Conversely, if `x≤_T f(x)` throughout a set `C`, then for each output `y`,
+
+\[
+\{x\in C:f(x)=y\}\subseteq\{x:x\le_T y\}.
+\]
+
+The right-hand set is countable. Thus above-identity behaviour forces the
+function itself to be countable-to-one on that domain; no auxiliary
+degree-equivalent map is necessary. This is also formalized.
+
+Consequently, conditional on the two inputs used above, full Borel Part I is
+equivalent to the following remaining dichotomy:
+
+> Every Borel Turing-invariant function is either constant in degree on a
+> cone or countable-to-one on a cone.
+
+The declaration `borelPartOne_iff_countableDichotomy` verifies this equivalence.
+It is a reformulation of the open part of the problem, not a proof of the
+dichotomy. The forward fibre-countability observation also appears in
+[Thomas, Theorem 2.1](https://sites.math.rutgers.edu/~sthomas/MC6.pdf).
+
+A globally countable-to-one map cannot have a constant output degree on a cone:
+the inverse image of one degree is a countable union of countable fibres,
+whereas the cone contains an injective copy of Cantor space. The Lean
+development proves the stronger fact that such a map cannot be bounded by
+one fixed degree on a cone.
+
+### Pointed perfect trees
+
+For a pointed perfect tree `T`, the canonical homeomorphism
+`π : 2^ℕ → [T]` satisfies `π(x)≡_T x` above the code for `T`. If `f` is
+countable-to-one on `[T]`, apply the local theorem to `f∘π`.
+
+[Patrick Lutz's questions page](https://websites.umich.edu/pglutz/questions.html)
+asks whether every Borel invariant map is constant or injective on some
+pointed perfect tree. Conditional on the theorem above, a positive answer
+would prove full Borel Part I: the constant case gives degree constancy on a
+cone; the injective case gives above-identity behaviour. This is an inference
+from the proposed new theorem, not an assertion that the question is solved.
+The pointed-perfect-tree corollary has not yet been formalized in this project.
+
+## What the checked color estimate contributes
+
+For a set `X`, a coloring `color : X → Fin 64`, and injections `σ_s : X → X`,
+assume
+
+\[
+\operatorname{color}(\sigma_s(x))=s
+\iff \operatorname{color}(x)\ne s.
+\]
+
+For a finitely supported real coefficient function `φ`, let `Aφ` be the sum
+of its pushforwards under the 64 injections. The checked theorem states
+
+\[
+\|A\varphi\|_2^2\le252\|\varphi\|_2^2.
+\]
+
+It is valid for arbitrary `X`, with finite support required only of `φ`.
+Separating the incoming term indexed by the target color from the other 63
+terms yields two energy counts: `63‖φ‖²` and `‖φ‖²`. Cauchy–Schwarz then gives
+`2·63+126=252`.
+
+In the proposed analytic proof, `X` becomes the collection of nonempty finite
+sets of positions in `ℤ×ℚ`, colored by their largest rational column. The
+Walsh characters transfer the finite-support estimate to
+
+\[
+\operatorname{Var}(N)\le252q(1-q),
+\qquad N(z)=\#\{s:L_s(z)\in B\},\quad q=\lambda(B).
+\]
+
+For `q≤1/8`, the event `N≥32` has squared deviation at least `24²`, giving
+probability at most `252q/576=7q/16≤q/2`. This contraction stabilizes the
+majority decoder's error through arbitrarily many levels.
+
+Only the finite-support estimate is formalized at present. The shuffles,
+Walsh transfer, Borel approximation, predictor, and decoder still have to be
+connected to it. Checking the constant does not certify the whole proof.
+
+## Practical roadmap
+
+### Measure-theoretic core
+
+The next self-contained target is the shuffle variance/contraction lemma.
+It needs explicit computable increasing permutations of `ℚ`, their color
+rule, orthonormal Walsh characters, and approximation of Borel sets by finite
+cylinders. Mathlib supplies the general measure and Hilbert-space framework.
+
+The predictor needs Lusin–Souslin in the injective case, which is available
+in Mathlib. Countable fibres require a Borel labeling, traditionally obtained
+from Lusin–Novikov. The recursive decoder must be tied to an actual oracle
+program that fairly simulates possibly diverging child computations. The
+existing oracle-code and finite-simulation developments in the `klr` project
+are useful sources, but a decoder proof is still required.
+
+### Lusin–Novikov
+
+The checked Mathlib version has no packaged Lusin–Novikov theorem. However,
+[Connor Gordon's external source](https://github.com/crgordon0/LusinNovikovLean)
+contains a substantial continuous-map dichotomy proof, ending in
+`LusinNovikov.lusin_novikov`. It is an older single-file development with no
+pinned Lake project and has not been built here. Porting it and using
+Mathlib's Polish-topology refinement results may provide the needed Borel
+countable-fibre formulation. External availability should not be confused
+with an already validated dependency.
+
+### Borel cone theorem
+
+[Sven Manthe's project](https://github.com/sven-manthe/A-formalization-of-Borel-determinacy-in-Lean)
+already proves `GaleStewartGame.borel_determinacy` in
+`BorelDet.Proof.borel_determinacy`. Its published formalization is described
+in [arXiv:2502.03432](https://arxiv.org/abs/2502.03432).
+
+The inspected project pins Lean `4.28.0-rc1`, so integration with this
+repository's `4.36.0` requires a version port. After that, the missing bridge
+is specifically computability-theoretic: code a winning strategy as a real,
+show the play is computable from the strategy and the opponent's real, and
+deduce the Turing cone dichotomy. A file named `pointed_trees` in that project
+uses a different notion of pointing and should not be mistaken for the
+computability-theoretic pointed-perfect-tree result.
+
+### Why not simply invoke Lutz–Siskind?
+
+Range cofinality plus the Borel cone theorem already makes a countable-to-one
+Borel invariant map measure-preserving for Martin measure. Lutz–Siskind prove
+that such maps are above the identity under determinacy hypotheses. However,
+their discussion of Borel functions explains why that proof uses more than
+Borel determinacy. The direct Fubini argument above avoids importing this
+stronger theorem or its foundational assumptions. See
+[Lutz–Siskind, §3.2](https://arxiv.org/html/2305.19646v3#S3.SS2).
+
+The full project looks feasible as a sequence of concrete milestones. The
+largest new proof obligations are the analytic contraction and the effective
+decoder, followed by integration of the descriptive-set-theoretic inputs.
