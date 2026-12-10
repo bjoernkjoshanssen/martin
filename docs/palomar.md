@@ -66,7 +66,8 @@ mistake an ordinary Lean build for a successful Comparator run.
 The local script checks statement agreement, permitted axioms, and Lean's
 kernel acceptance. The **Palomar full preflight** additionally enforces the
 canonical Challenge import closure, metadata, licensing, all-source module
-and size rules, rendering, and the registry's independent-kernel policy.
+and size rules, and the registry's independent-kernel policy. Challenge HTML
+rendering and editorial review are separate later submission stages.
 The workflow is pinned to PalomarSubmission commit
 `e54accd4d2753bddebc7a485cad6f6ca73ec6df5`, with `mode: full` and
 `execution_profile: palomar-standard-v1`. At that revision the mandatory

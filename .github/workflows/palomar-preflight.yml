@@ -13,6 +13,8 @@ on:
       - LICENSE
       - formalization.yaml
       - comparator.json
+      - README.md
+      - 'docs/**'
       - .github/workflows/palomar-preflight.yml
   push:
     branches: [main]
@@ -24,6 +26,8 @@ on:
       - LICENSE
       - formalization.yaml
       - comparator.json
+      - README.md
+      - 'docs/**'
       - .github/workflows/palomar-preflight.yml
 
 permissions:
