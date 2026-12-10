@@ -281,26 +281,160 @@ are that `B` is measurable and `μ(B)≤1/8`. For the countable coordinate space
 This route needs neither an infinite Walsh series nor a general Borel variance
 theorem. It also handles `μ(B)=0` directly through the same approximation
 argument. The contraction is ready to control a decoder's error across levels;
-the predictor and effective recursive decoder still need to be built.
+the finite-table predictor is now also checked, as described next. The effective
+recursive majority decoder remains to be built.
+
+## The checked finite-table predictor and effective shuffles
+
+### Finite-prefix approximation
+
+`Measure.exists_countableTable_error_lt` proves Steifer's finite-table
+approximation lemma, generalized to any countable measurable output space and
+any finite Borel measure on Cantor space. A measurable observable `h` can be
+predicted by one finite table `t` reading one fixed prefix, with error below any
+positive `ε`.
+
+For natural-valued observables, first discard a small-measure tail of values.
+Approximate the finitely many remaining fibres by finite-coordinate cylinders,
+and enlarge to a common finite prefix. Outside the tail and the union of the
+approximation errors, the finite table returns the correct value. Encoding and
+decoding gives the countable-output version. The zero-truncation and empty
+prefix cases are included in the proof.
+
+If `D : X → 2^ℕ` is an injective Borel observation on a standard Borel space,
+Mathlib's Lusin–Souslin theorem makes it a measurable embedding. A countable-valued
+Borel `H : X → K` extends measurably along `D`, so the preceding result applies
+to the image measure. This proves
+
+\[
+\mu\{x:t(D(x)\mathbin{\upharpoonright}N)\ne H(x)\}<\varepsilon.
+\]
+
+The declaration is `Measure.exists_observationTable_error_lt`; neither the
+extension nor the finite table is an assumed input.
+
+### Borel program selection and actual compilation
+
+For Borel source and target families with `B_i(x)≤_T D(x)`, the correctness set
+of a fixed oracle program is Borel. Its definition requires success on every
+natural input, using the already-proved Borel evaluation relation. Selecting
+the least correct natural index is therefore measurable. A finite tuple of
+these indices is one countable-valued observable, which the finite table can
+predict all at once.
+
+The table's domain is finite. The code thus compiles a finite family of actual
+`OracleCode` values into one fixed program, rather than evaluating arbitrary
+runtime syntax through a universal interpreter. The compiler's key statement
+has the quantifier order
+
+\[
+\exists Q\;\forall u,i,j\qquad
+Q^u(i,j)=\Phi^u_{t(u\upharpoonright N)(i)}(j).
+\]
+
+The equality is of partial computations. A guarded branch uses a total-zero
+base and a Boolean recursion count, so the unused branch is not evaluated.
+A diverging program in an unused table entry cannot stall the selected one.
+The finite child dispatcher is uniform even for arbitrary partial oracles;
+prefix lookup is proved for the total Boolean observations where it is used.
+
+The resulting `exists_finitePredictor` theorem says: for Borel injective `D`,
+a finite family of Borel target maps `B_i`, pointwise reductions
+`B_i(x)≤_T D(x)`, a finite measure `μ`, and `ε>0`, there are one fixed actual
+oracle program `Q` and one Borel set `U` with `μ(U)<ε` such that
+
+\[
+Q^{D(x)}(i,j)=B_i(x)(j)
+\qquad(x\notin U,\text{ every }i,j).
+\]
+
+No uniformity is required of the originally given reductions. The exceptional
+event concerns failure to predict the entire tuple of program indices, so its
+bound controls all output bits and all children simultaneously.
+
+### Tags and the concrete predictor
+
+Given a measurable label `label` separating points within each fibre of `F`,
+define
+
+\[
+D(z)=z(0,0)\,0^{\operatorname{label}(z)}1\,F(z).
+\]
+
+`Computability/Tagged.lean` proves that this is Borel and injective, has first
+bit `z(0,0)`, and satisfies `D(z)≡_T F(z)`. Both directions are actual Turing
+reductions: add the fixed finite tag, or skip its fixed length. These reductions
+are allowed to depend on the individual point, as the degree equivalence
+requires.
+
+For the concrete shuffled outputs, the predictor selects programs directly
+from `D(z)` to the entire `D(L_s z)`. Consequently no separate uniform routine
+for parsing tags is needed. `exists_tagged_shuffle_predictor` supplies one
+program `Q` and one Borel error set of measure less than `1/32`, with correctness
+for every child and every bit outside that set. **The measurable
+fibre-separating label is explicit input.** Proving its existence from the
+countability of the fibres remains the Lusin–Novikov task.
+
+### Effective coordinates and the sufficient probability law
+
+The canonical numerator/denominator code supplies `Primcodable ℚ`. Rational
+arithmetic, comparison, and floor are proved primitive recursive. The actual
+column and position shuffles and their inverses are then proved primitive
+recursive uniformly in their index.
+
+Let `κ=encodeCoordinates` store a position bit at its canonical natural-number
+code and put `false` at unused codes. This map is continuous and injective.
+Each shuffle extends to a primitive-recursive permutation of all naturals by
+fixing the unused codes. This yields the checked actual degree equivalence
+
+\[
+\kappa(L_s z)\equiv_T\kappa(z).
+\]
+
+For `F(z)=f(b⊕κ(z))`, invariance of `f` therefore gives `F(L_s z)≡_T F(z)`.
+Combining this with finite-tag equivalence discharges all the pointwise
+reduction hypotheses of the concrete predictor.
+
+The coded distribution
+
+\[
+\nu=\kappa_*\mu
+\]
+
+is generally different from the standard fair-coin measure on `2^ℕ`: unused
+codes have fixed bits. That causes no difficulty for the cone goal. The
+previously proved Fubini deduction works for every probability measure, and
+`aboveIdentityOnCone_of_positionBound` formally proves that
+
+\[
+\forall b\quad
+\mu\{z:b\le_T f(b\oplus\kappa(z))\}\ge\frac78
+\]
+
+together with the Borel cone theorem suffices for `AboveIdentityOnCone f`.
+Thus the selected route can prove this position-space bound without constructing
+a dense computable enumeration of positions or identifying its law with
+ordinary `fairCoin`. The literal `SteiferLemma` proposition and the original
+conditional deduction remain in the repository, but that specific distributional
+target is not required by this route.
 
 ## Practical roadmap
 
 ### Measure-theoretic core
 
-The shuffle-contraction milestone is complete, using only Mathlib as an
-external dependency. Its finite-dimensional Walsh proof and cylinder
-approximation avoid additional Hilbert-space infrastructure.
+The shuffle contraction, finite-table predictor, and effective shuffle coding
+are complete, using only Mathlib as an external dependency. The finite-dimensional
+Walsh proof and cylinder approximation avoid additional Hilbert-space
+infrastructure; finite compilation avoids a universal interpreter.
 
-The predictor needs Lusin–Souslin in the injective case, which is available
-in Mathlib. Countable fibres require a Borel labeling, traditionally obtained
-from Lusin–Novikov. The recursive decoder must be tied to an actual oracle
+The predictor uses Mathlib's Lusin–Souslin theorem for the injective tagged
+observation. Countable fibres still require a Borel labeling, traditionally
+obtained from Lusin–Novikov. The recursive decoder must be tied to an actual oracle
 program that fairly simulates possibly diverging child computations. The
 existing oracle-code and finite-simulation developments in the `klr` project
-are useful sources, but a decoder proof is still required. The shuffle maps
-and their inverses have explicit executable Lean definitions; a proof of their
-computability in the project's chosen coding of rational positions is also
-still needed. These effectiveness statements are distinct from the checked
-measure-theoretic contraction.
+are useful sources, but a decoder proof is still required. Its error induction
+will combine the `1/32` predictor-error bound with the checked contraction to
+obtain the sufficient position-space range estimate.
 
 ### Lusin–Novikov
 
@@ -339,8 +473,8 @@ stronger theorem or its foundational assumptions. See
 [Lutz–Siskind, §3.2](https://arxiv.org/html/2305.19646v3#S3.SS2).
 
 The full project looks feasible as a sequence of concrete milestones. With
-the analytic contraction checked, the next substantive work is the
-finite-table predictor and effective decoder, together with the required
-countable-fibre labeling and the Borel cone-theorem bridge. The main
+the contraction, predictor, and effective coding checked, the next substantive
+work is the recursive majority decoder, together with the required
+countable-fibre labeling and the Borel cone-theorem bridge. The original
 `countableToOne_partOne_of_steifer` declaration remains conditional on its two
 explicit inputs until those connections are completed.

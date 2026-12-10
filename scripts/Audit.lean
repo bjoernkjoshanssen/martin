@@ -7,6 +7,18 @@ import Martin
 #print axioms Martin.Measure.cylinder_childCount_variance_le
 #print axioms Martin.shuffle_majority_contraction
 #print axioms Martin.shuffle_majority_contraction_ennreal
+#print axioms Martin.Measure.exists_countableTable_error_lt
+#print axioms Martin.Measure.exists_observationTable_error_lt
+#print axioms Martin.Computability.OracleCode.exists_measurable_program_tuple
+#print axioms Martin.Computability.OracleCode.exists_prefix_dispatch_code
+#print axioms Martin.Computability.primrec_positionShuffle
+#print axioms Martin.Computability.primrec_positionShuffle_symm
+#print axioms Martin.Computability.encoded_positionShuffle_equivalent
+#print axioms Martin.Computability.taggedOutput_injective
+#print axioms Martin.Computability.taggedOutput_equivalent
+#print axioms Martin.exists_finitePredictor
+#print axioms Martin.exists_tagged_shuffle_predictor
+#print axioms Martin.aboveIdentityOnCone_of_positionBound
 #print axioms Martin.Measure.three_quarters_le_prod_inter
 #print axioms Martin.Computability.OracleCode.turingReducible_iff_exists_code
 #print axioms Martin.Computability.countable_reduces
@@ -25,3 +37,10 @@ import Martin
 -- In contrast, the concrete analytic milestone has only the event hypotheses.
 #check Martin.shuffle_majority_contraction
 #check Martin.shuffle_majority_contraction_ennreal
+
+-- Uniformity is quantified over one code before all inputs and output bits.
+#check Martin.exists_finitePredictor
+-- Borel label existence remains explicit in the concrete application.
+#check Martin.exists_tagged_shuffle_predictor
+-- The economical cone route uses position-space measure, not a fairCoin identity.
+#check Martin.aboveIdentityOnCone_of_positionBound

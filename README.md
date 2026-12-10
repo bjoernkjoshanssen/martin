@@ -13,6 +13,9 @@ error event has probability at most `1/8`, the event that at least 32 of its 64
 shuffled children are errors has at most half that probability. This includes
 the shuffle construction, finite Walsh expansion, the **252** variance bound
 for finite-coordinate events, and the passage to arbitrary Borel events.
+The next milestone supplies a finite-prefix predictor compiled into a single
+actual oracle program, plus primitive-recursive shuffles and their Turing-degree
+preservation under an explicit coding of positions.
 
 ## Status
 
@@ -26,6 +29,13 @@ These are definitions of propositions supplied as theorem arguments. Neither
 has been proved here, and neither is declared as an axiom. This repository does
 **not** yet contain an unconditional formalization of the countable-to-one
 theorem, of Steifer's nonuniversality theorem, or of full Martin's Conjecture.
+
+For the selected cone goal, the newer `aboveIdentityOnCone_of_positionBound`
+also proves that a fixed-base probability bound in the coded position space
+suffices. The predictor and shuffle coding are checked; the recursive decoder,
+the Borel fibre-label existence theorem, and the cone-theorem bridge remain.
+The position-space bound does not assert the literal standard-`fairCoin`
+statement in `SteiferLemma`.
 
 The library compiles on Lean and Mathlib **v4.36.0**. Its Lean source
 contains no `sorry`, `admit`, custom axiom declarations, or `native_decide`.
@@ -57,8 +67,17 @@ with no `sorryAx` or project-specific axioms.
 | Variance bound for finite-coordinate events | `Measure.cylinder_childCount_variance_le` | Proved from the color rule |
 | Extension of majority contraction to Borel events | `Measure.majority_contraction_of_cylinder_variance` | Proved by cylinder approximation |
 | Majority contraction for the concrete shuffles | `shuffle_majority_contraction` | Proved without either main-theorem input |
+| Primitive-recursive rational shuffles and inverses | `Computability/Shuffles.lean` | Proved uniformly in the shuffle index |
+| Coding positions and preserving the parent/child degree | `Computability.encoded_positionShuffle_equivalent` | Proved using actual Turing reductions |
+| Countable-valued finite-prefix approximation | `Measure.exists_countableTable_error_lt` | Proved for every finite measure |
+| Prediction through an injective Borel observation | `Measure.exists_observationTable_error_lt` | Proved using Mathlib's Lusin–Souslin theorem |
+| Borel selection of correct program indices | `OracleCode.exists_measurable_program_tuple` | Proved from Borel evaluation correctness |
+| Compilation of finite program tables | `OracleCode.exists_prefix_dispatch_code` | One fixed code, preserving partial computations |
+| Uniform oracle predictor outside a small Borel set | `exists_finitePredictor` | Proved from pointwise reductions and an injective observation |
+| Tagged shuffle predictor, with error below `1/32` | `exists_tagged_shuffle_predictor` | Proved given an explicit separating Borel label |
+| Position-space bound implies the cone conclusion | `aboveIdentityOnCone_of_positionBound` | Proved from that bound and the Borel cone theorem |
 
-The quantitative conclusion currently formalized is a lower bound of `3/4`
+For the final cone deduction, the checked quantitative conclusion is a lower bound of `3/4`
 on the **product space of pairs** `(u,v)` for which
 `b ⊕ (u ⊕ v) ≤_T f(b ⊕ (u ⊕ v))`. This suffices for cofinality. The stronger
 single-real, almost-everywhere conclusion is explained in the mathematical
@@ -87,8 +106,42 @@ not assumed independent.
 The economical route proves variance only for finite-coordinate events, then
 approximates a Borel event in symmetric-difference measure. A general Borel
 variance theorem is not needed. The explicit shuffle formulas and inverses are
-ordinary Lean definitions; a theorem expressing their effectiveness in the
-project's oracle-program encoding is still required for the later decoder.
+now proved primitive recursive under canonical rational coding, and the coded
+parent and child are proved Turing equivalent.
+
+### Checked predictor milestone
+
+Suppose `D : X → Oracle` is Borel and injective on a standard Borel space,
+`B i : X → Oracle` is a finite family of Borel maps, and
+`B i x ≤_T D x` for every `i,x`. For any finite measure `μ` and `ε>0`,
+`exists_finitePredictor` constructs **one fixed oracle program** `Q` and one
+Borel exceptional set `U`, with `μ(U)<ε`, such that
+
+\[
+Q^{D(x)}(i,j)=B_i(x)(j)
+\qquad(x\notin U,\text{ all }i,j).
+\]
+
+The same exceptional set controls all children and all output bits. The proof
+selects correct program indices measurably, predicts their finite tuple from
+a finite prefix of `D(x)`, and compiles the resulting finite table of actual
+programs. A guarded branch construction preserves divergence of the selected
+entry without evaluating an unselected entry. No universal interpreter is
+needed.
+
+For the concrete application, set `F(z)=f(b⊕encodeCoordinates(z))` and
+`D(z)=z(0,0) 0^{label(z)} 1 F(z)`. The code proves that a measurable label
+separating points in each fibre of `F` makes `D` a Borel injection with
+`D(z)≡_T F(z)`. It then constructs the predictor of all 64 `D(shuffleChild s z)`
+with one exceptional set of measure below `1/32`. **Existence of the separating
+Borel label from countable fibres is still the Lusin–Novikov obligation.**
+
+The canonical coordinate coding places bits at their codes and puts `false`
+at unused natural positions. Its distribution `positionCoin` is the pushforward
+of the coordinate coin measure; it is not identified with ordinary `fairCoin`.
+The existing Fubini deduction works for any probability measure, and the new
+`PositionBound.lean` formally connects this position-space route to the desired
+cone conclusion. A dense computable enumeration of positions is unnecessary.
 
 ## Main theorem
 
@@ -128,18 +181,19 @@ nor an external determinacy project is a Lake dependency.
 
 ## Next milestones
 
-1. Prove the finite-table predictor and the recursive majority decoder, with
-   correct treatment of partial child computations. Connect these to the
-   quantitative `SteiferLemma`, including effective coding of the shuffles.
+1. Prove the recursive majority decoder, with correct treatment of partial
+   child computations, and combine it with the checked predictor and
+   contraction to obtain the fixed-base position-space probability bound.
 2. Integrate a checked Lusin–Novikov theorem for the countable-fibre labeling
-   used by the predictor. Mathlib's Lusin–Souslin theorem is available for the
-   injective subcase, but the target remains the countable-to-one result.
+   used by the tagged predictor. Mathlib's Lusin–Souslin theorem is already
+   used for prediction from the resulting injective observation.
 3. Derive the Borel cone theorem from a port of the existing Borel determinacy
    formalization, including the computability of plays from coded strategies.
 
-The analytic contraction milestone is complete. Its connection to the
-predictor and decoder is still needed to prove `SteiferLemma`; the existing
-main theorem therefore continues to take that lemma as an explicit input.
+The analytic contraction, effective shuffle coding, and uniform predictor
+milestones are complete. The original implication from `SteiferLemma` remains
+available, while the selected direct route now targets the sufficient
+position-space bound. Neither quantitative range bound has yet been proved.
 The mathematical claim of a proof in ZF+DC is also separate from this ordinary
 classical Lean/Mathlib development; no formal analysis of foundational strength
 is claimed.
@@ -152,6 +206,10 @@ the Apache-2.0 projects:
 - [bjoernkjoshanssen/klr](https://github.com/bjoernkjoshanssen/klr), commit
   `805216b492edfdd775969121f50e5eb5df8dcf64`: Boolean oracle helpers, join facts,
   and fair-coin definitions.
+- The rational arithmetic portion of the same project's
+  `Klr/ComputableRational.lean`, commit `81f5fef2de3142aad714624033a5aa4f12031a6b`,
+  supplies canonical rational coding; rational floor and the shuffle
+  effectiveness proofs are added here.
 - [bjoernkjoshanssen/tt-auto](https://github.com/bjoernkjoshanssen/tt-auto), commit
   `3190d8d1a78e709297423d1343f68395127be5de`: explicit program encoding and the
   topology of oracle evaluation. The finite-tree encoding retains Kyle
