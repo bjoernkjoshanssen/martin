@@ -1,0 +1,91 @@
+import Martin
+
+#print axioms Martin.Combinatorics.energy_colorOperator_le
+#print axioms Martin.Combinatorics.supportShuffle_color
+#print axioms Martin.Walsh.integral_expansion_sq
+#print axioms Martin.Walsh.exists_expansion_of_cylinder_mean_zero
+#print axioms Martin.Measure.cylinder_childCount_variance_le
+#print axioms Martin.shuffle_majority_contraction
+#print axioms Martin.shuffle_majority_contraction_ennreal
+#print axioms Martin.Measure.exists_countableTable_error_lt
+#print axioms Martin.Measure.exists_observationTable_error_lt
+#print axioms Martin.Computability.OracleCode.exists_measurable_program_tuple
+#print axioms Martin.Computability.OracleCode.exists_prefix_dispatch_code
+#print axioms Martin.Computability.primrec_positionShuffle
+#print axioms Martin.Computability.primrec_positionShuffle_symm
+#print axioms Martin.Computability.encoded_positionShuffle_equivalent
+#print axioms Martin.Computability.taggedOutput_injective
+#print axioms Martin.Computability.taggedOutput_equivalent
+#print axioms Martin.exists_finitePredictor
+#print axioms Martin.exists_tagged_shuffle_predictor
+#print axioms Martin.Decoder.mem_majorityOption_iff
+#print axioms Martin.Decoder.decode_succ_of_good_children
+#print axioms Martin.Decoder.decode_approximates
+#print axioms Martin.Decoder.exists_ordinary_decoder
+#print axioms Martin.Decoder.decode_recursiveIn
+#print axioms Martin.Decoder.exists_decoder_code
+#print axioms Martin.Decoder.decode_reduces
+#print axioms Martin.Decoder.measurePreserving_rowFlip
+#print axioms Martin.Decoder.shuffle_rowFlip
+#print axioms Martin.Decoder.join_rowFlip_zero_equivalent
+#print axioms Martin.Decoder.seven_eighths_lt_measure_goodAll
+#print axioms Martin.Decoder.decode_goodAll
+#print axioms Martin.position_range_bound_of_label
+#print axioms Martin.aboveIdentityOnCone_of_fibreLabel
+#print axioms Martin.Descriptive.LusinNovikov.lusin_novikov
+#print axioms Martin.Descriptive.exists_polish_continuous
+#print axioms Martin.Descriptive.exists_fibreLabel_of_countable_cover
+#print axioms Martin.Descriptive.exists_fibreLabel_of_countable_fibres
+#print axioms Martin.countableToOne_position_range_bound
+#print axioms Martin.cofinal_aboveIdentity_of_countableToOne
+#print axioms Martin.countableToOne_partOne_of_borelCone
+#print axioms GaleStewartGame.borel_determinacy
+#print axioms Martin.Determinacy.history_recursiveIn
+#print axioms Martin.Determinacy.play_reduces_join
+#print axioms Martin.Determinacy.opponent_reduces_play
+#print axioms Martin.Determinacy.binary_borel_determined_play
+#print axioms Martin.play_equivalent_of_strategy_reduces
+#print axioms Martin.borelConeTheorem
+#print axioms Martin.countableToOne_partOne
+#print axioms Martin.aboveIdentityOnCone_of_positionBound
+#print axioms Martin.Measure.three_quarters_le_prod_inter
+#print axioms Martin.Computability.OracleCode.turingReducible_iff_exists_code
+#print axioms Martin.Computability.countable_reduces
+#print axioms Martin.Computability.measurableSet_reduces
+#print axioms Martin.CountableToOne.not_constant_on_cone
+#print axioms Martin.cofinal_aboveIdentity_of_steiferBound
+#print axioms Martin.countableToOne_partOne_of_steifer
+#print axioms Martin.countableToOneOn_cone_partOne_of_steifer
+#print axioms Martin.borelPartOne_iff_countableDichotomy
+
+-- These are explicit hypotheses in the statements, not hidden global axioms.
+#check Martin.countableToOne_partOne_of_steifer
+#check Martin.countableToOneOn_cone_partOne_of_steifer
+#check Martin.borelPartOne_iff_countableDichotomy
+
+-- In contrast, the concrete analytic milestone has only the event hypotheses.
+#check Martin.shuffle_majority_contraction
+#check Martin.shuffle_majority_contraction_ennreal
+
+-- Uniformity is quantified over one code before all inputs and output bits.
+#check Martin.exists_finitePredictor
+-- The predictor helper accepts a label; BorelLift constructs it for countable fibres.
+#check Martin.exists_tagged_shuffle_predictor
+-- The economical cone route uses position-space measure, not a fairCoin identity.
+#check Martin.aboveIdentityOnCone_of_positionBound
+
+-- One actual relative computation takes arbitrary depth as its input.
+#check Martin.Decoder.decode_recursiveIn
+#check Martin.Decoder.exists_decoder_code
+-- The quantitative estimate is now proved from an explicit Borel fibre label.
+#check Martin.position_range_bound_of_label
+-- This modular helper accepts the label and cone-theorem proof explicitly.
+#check Martin.aboveIdentityOnCone_of_fibreLabel
+
+-- Lusin–Novikov constructs the label, and determinacy supplies the cone theorem.
+#check Martin.Descriptive.exists_fibreLabel_of_countable_fibres
+#check Martin.countableToOne_position_range_bound
+#check Martin.countableToOne_partOne_of_borelCone
+#check Martin.borelConeTheorem
+-- The final statement assumes only Borelness, countable fibres, and invariance.
+#check Martin.countableToOne_partOne
