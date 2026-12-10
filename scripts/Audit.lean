@@ -39,6 +39,14 @@ import Martin
 #print axioms Martin.countableToOne_position_range_bound
 #print axioms Martin.cofinal_aboveIdentity_of_countableToOne
 #print axioms Martin.countableToOne_partOne_of_borelCone
+#print axioms GaleStewartGame.borel_determinacy
+#print axioms Martin.Determinacy.history_recursiveIn
+#print axioms Martin.Determinacy.play_reduces_join
+#print axioms Martin.Determinacy.opponent_reduces_play
+#print axioms Martin.Determinacy.binary_borel_determined_play
+#print axioms Martin.play_equivalent_of_strategy_reduces
+#print axioms Martin.borelConeTheorem
+#print axioms Martin.countableToOne_partOne
 #print axioms Martin.aboveIdentityOnCone_of_positionBound
 #print axioms Martin.Measure.three_quarters_le_prod_inter
 #print axioms Martin.Computability.OracleCode.turingReducible_iff_exists_code
@@ -61,7 +69,7 @@ import Martin
 
 -- Uniformity is quantified over one code before all inputs and output bits.
 #check Martin.exists_finitePredictor
--- Borel label existence remains explicit in the concrete application.
+-- The predictor helper accepts a label; BorelLift constructs it for countable fibres.
 #check Martin.exists_tagged_shuffle_predictor
 -- The economical cone route uses position-space measure, not a fairCoin identity.
 #check Martin.aboveIdentityOnCone_of_positionBound
@@ -71,10 +79,13 @@ import Martin
 #check Martin.Decoder.exists_decoder_code
 -- The quantitative estimate is now proved from an explicit Borel fibre label.
 #check Martin.position_range_bound_of_label
--- For the cone conclusion, label existence and the cone theorem still remain.
+-- This modular helper accepts the label and cone-theorem proof explicitly.
 #check Martin.aboveIdentityOnCone_of_fibreLabel
 
--- Lusin–Novikov now constructs the label; only the cone theorem remains.
+-- Lusin–Novikov constructs the label, and determinacy supplies the cone theorem.
 #check Martin.Descriptive.exists_fibreLabel_of_countable_fibres
 #check Martin.countableToOne_position_range_bound
 #check Martin.countableToOne_partOne_of_borelCone
+#check Martin.borelConeTheorem
+-- The final statement assumes only Borelness, countable fibres, and invariance.
+#check Martin.countableToOne_partOne

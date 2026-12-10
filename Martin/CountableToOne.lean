@@ -8,8 +8,10 @@ public import Martin.Measure.Fubini
 # The implication from Steifer's estimate to Part I
 
 This file proves the Fubini and cone deductions for actual Turing reducibility.
-The two major inputs not proved by this project are explicit hypotheses:
-`SteiferLemma` and `BorelConeTheorem`. Neither is declared as an axiom.
+This module displays `SteiferLemma` and `BorelConeTheorem` as explicit
+hypotheses. Neither is declared as an axiom. The final theorem in `Martin.Main`
+instead uses the proved position-space estimate and the proved Borel cone
+theorem, so it requires neither input as an additional hypothesis.
 
 Steifer's Lemma 3.1 already applies to countable-to-one maps, so this implication
 does not need a separate reduction to injective maps.

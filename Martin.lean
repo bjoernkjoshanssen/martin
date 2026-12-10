@@ -7,17 +7,16 @@ public import Martin.Predictor
 public import Martin.PositionBound
 public import Martin.RangeBound
 public import Martin.BorelCountableToOne
+public import Martin.Main
 
 /-!
 # Martin's Conjecture: countable-to-one Borel functions
 
-This project investigates the implication from Steifer's quantitative range lemma
-to the countable-to-one case of Part I of Martin's Conjecture. It includes the
-explicit shuffle construction and its unconditional Borel majority contraction.
-The finite-table predictor is an actual oracle program, and rational-coordinate
-shuffles have proved primitive-recursive codings. The fair recursive decoder
-and its measure estimate now prove the sufficient position-space range bound
-from an explicit Borel fibre label. A port of the Lusin–Novikov theorem now
-constructs that label from countable fibres, leaving only the Borel cone
-theorem as a separate input to the selected main conclusion.
+This project proves the Borel countable-to-one case of Part I of Martin's
+Conjecture using actual Mathlib-backed Turing reducibility. Lusin–Novikov
+constructs a Borel fibre label. The explicit shuffle contraction, finite-table
+oracle predictor, and fair recursive decoder prove the position-space range
+bound. Fubini gives cofinality, and the Borel cone theorem follows from Borel
+determinacy and effective strategy coding. The final `countableToOne_partOne`
+has only the three hypotheses on the function itself.
 -/

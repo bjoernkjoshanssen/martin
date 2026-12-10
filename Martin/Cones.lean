@@ -7,9 +7,10 @@ public import Martin.Computability.Topology
 # Turing cones and the scope of the countable-to-one case
 
 All relations in this file use the actual Mathlib-backed Turing reducibility
-from `Martin.Computability.Oracle`. The Borel cone theorem is defined as a
-proposition, not asserted: the transfer theorem takes its proof as an explicit
-argument. No determinacy principle is added as an axiom.
+from `Martin.Computability.Oracle`. This module defines the Borel cone theorem
+as a proposition and states the transfer lemma with an explicit proof argument.
+`Martin.Determinacy.Cone` supplies that proof from Borel determinacy and effective
+strategy coding; no determinacy principle is added as an axiom.
 -/
 
 @[expose] public section
@@ -48,7 +49,7 @@ def Cofinal (s : Set Oracle) : Prop := ∀ b, ∃ x ∈ s, Reduces b x
 def InvariantSet (s : Set Oracle) : Prop :=
   ∀ ⦃x y⦄, Equivalent x y → (x ∈ s ↔ y ∈ s)
 
-/-- Martin's Borel cone theorem, recorded as a proposition to be proved later. -/
+/-- Martin's Borel cone theorem, whose proof is supplied in `Martin.Determinacy.Cone`. -/
 def BorelConeTheorem : Prop :=
   ∀ s, MeasurableSet s → InvariantSet s → ContainsCone s ∨ ContainsCone sᶜ
 

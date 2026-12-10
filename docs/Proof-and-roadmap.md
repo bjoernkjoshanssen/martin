@@ -2,14 +2,21 @@
 
 ## Precise conclusion
 
-Assume Steifer's Lemma 3.1 is correct. Then every Borel map
+Every Borel map
 `f : 2^ℕ → 2^ℕ` that preserves Turing equivalence and has countable point fibres
-satisfies `x ≤_T f(x)` on a cone. Countability of fibres is needed only on one
-cone, and a pointed-perfect-tree version follows as well.
+satisfies `x ≤_T f(x)` on a cone. The selected main declaration is
+`Martin.countableToOne_partOne` in `Martin/Main.lean`:
 
-For a globally countable-to-one map there is also a stronger measure statement:
-for every fixed `b`, almost every fair-coin real `z` satisfies
-`b ⊕ z ≤_T f(b ⊕ z)`.
+```lean
+theorem countableToOne_partOne (f : Oracle → Oracle) (hf : Measurable f)
+    (hcountable : CountableToOne f) (hinv : TuringInvariant f) :
+    AboveIdentityOnCone f
+```
+
+Here `Oracle = ℕ → Bool` and reducibility is Mathlib's actual
+`TuringReducible`, specialized to total characteristic functions. Turing
+invariance is pointwise preservation of Turing equivalence; no computable
+uniformity of the witnessing reductions is assumed.
 
 This is the **Borel countable-to-one case of Part I**. It does not establish
 Part I for all Borel invariant maps, the unrestricted version under AD, or
@@ -17,20 +24,26 @@ Part II. Countable-to-one means literal fibres over reals. Since each Turing
 degree is countable, the equivalent degree-fibre formulation agrees in the
 usual setting with dependent choice.
 
-The proof below verifies the implication from the lemma. Steifer's preprint
-and the accompanying proposed argument are new and have not acquired the
-status of independently refereed theorems. No gap was identified in the present
-review, which is not a substitute for a full formalization of the core lemma.
+The proof follows the quantitative method in Steifer's preprint, constructs
+the fibre label using Lusin–Novikov, and proves the coordinate-space range
+bound and Fubini cofinality argument. Borel determinacy and an effective
+strategy-coding argument give `borelConeTheorem`; supplying that theorem to
+the intermediate `countableToOne_partOne_of_borelCone` yields the main result.
+Neither Steifer's range lemma nor a determinacy statement is an additional
+hypothesis of `countableToOne_partOne`.
 
-The selected Lean route now proves the coordinate-space range bound and
-cofinality of the above-identity set from Borelness, countable fibres, and
-Turing invariance alone. The fibre label is constructed by a checked
-Lusin–Novikov proof. `countableToOne_partOne_of_borelCone` has only the Borel
-cone theorem remaining as an additional input.
+The literal standard-`fairCoin` statement called `SteiferLemma` is not
+instantiated by this route. The sufficient probability law is described
+below. The optional fair-coin almost-everywhere statement, the
+pointed-perfect-tree corollary, and the nonuniversality theorem are outside
+the selected formalization. This is an ordinary classical Lean/Mathlib
+development, using the standard axioms `propext`, `Classical.choice`, and
+`Quot.sound`; it makes no formal claim about a sharper ZF+DC foundation.
 
 ## Direct proof from the stated lemma
 
-Write `λ` for fair-coin measure. The sole new input from Steifer is his Lemma 3.1:
+This section explains the original implication from Steifer's stated
+Lemma 3.1. Write `λ` for fair-coin measure. The proposed range bound is:
 
 \[
 \forall a\quad
@@ -99,8 +112,9 @@ Cofinality excludes the latter, so `A` contains a cone.
 
 The Lean proof deliberately uses the weaker bounds `≥7/8` and `≥3/4`, since
 these already give a nonempty intersection. It proves this product-space
-bound, cofinality, and the final conditional cone conclusion using actual
-Turing reductions.
+bound and cofinality using actual Turing reductions. The same Fubini proof
+works for any probability measure; the selected main theorem uses the
+position-space bound proved below and the proved Borel cone theorem.
 
 ### The stronger almost-everywhere statement
 
@@ -131,7 +145,9 @@ g(z)=f(a\oplus z).
 Joining a fixed base is injective, so `g` is globally countable-to-one. It is
 also Borel and invariant. Apply the global theorem to `g` and then restrict
 to a cone above both `a` and its resulting base. There `a⊕x≡_T x`, so
-`x≤_T g(x)≡_T f(x)`. This local deduction is formalized.
+`x≤_T g(x)≡_T f(x)`. The earlier conditional declaration
+`countableToOneOn_cone_partOne_of_steifer` records this local deduction; the
+selected final API above states the global countable-to-one result.
 
 Conversely, if `x≤_T f(x)` throughout a set `C`, then for each output `y`,
 
@@ -143,15 +159,15 @@ The right-hand set is countable. Thus above-identity behaviour forces the
 function itself to be countable-to-one on that domain; no auxiliary
 degree-equivalent map is necessary. This is also formalized.
 
-Consequently, conditional on the two inputs used above, full Borel Part I is
-equivalent to the following remaining dichotomy:
+Consequently, the countable-to-one result reduces full Borel Part I to the
+following remaining dichotomy:
 
 > Every Borel Turing-invariant function is either constant in degree on a
 > cone or countable-to-one on a cone.
 
-The declaration `borelPartOne_iff_countableDichotomy` verifies this equivalence.
-It is a reformulation of the open part of the problem, not a proof of the
-dichotomy. The forward fibre-countability observation also appears in
+The earlier declaration `borelPartOne_iff_countableDichotomy` records this
+equivalence with explicit `SteiferLemma` and `BorelConeTheorem` inputs. The
+dichotomy itself remains open. The forward fibre-countability observation also appears in
 [Thomas, Theorem 2.1](https://sites.math.rutgers.edu/~sthomas/MC6.pdf).
 
 A globally countable-to-one map cannot have a constant output degree on a cone:
@@ -168,10 +184,10 @@ countable-to-one on `[T]`, apply the local theorem to `f∘π`.
 
 [Patrick Lutz's questions page](https://websites.umich.edu/pglutz/questions.html)
 asks whether every Borel invariant map is constant or injective on some
-pointed perfect tree. Conditional on the theorem above, a positive answer
-would prove full Borel Part I: the constant case gives degree constancy on a
+pointed perfect tree. Together with the countable-to-one theorem, a positive
+answer would prove full Borel Part I: the constant case gives degree constancy on a
 cone; the injective case gives above-identity behaviour. This is an inference
-from the proposed new theorem, not an assertion that the question is solved.
+from the countable-to-one conclusion, not an assertion that the question is solved.
 The pointed-perfect-tree corollary has not yet been formalized in this project.
 
 ## The checked shuffle-contraction milestone
@@ -522,33 +538,67 @@ between standard Borel spaces with countable fibres,
 - `cofinal_aboveIdentity_of_countableToOne` proves that `{x | x ≤_T f(x)}`
   meets every Turing cone, without a determinacy or cone-theorem assumption.
 - `countableToOne_partOne_of_borelCone` concludes `AboveIdentityOnCone f`
-  with only `BorelConeTheorem` remaining as an additional input.
+  with an explicit `BorelConeTheorem` input, supplied by the theorem below
+  in the final `Martin.countableToOne_partOne`.
 
-## Practical roadmap
+## Borel determinacy and the effective cone theorem
 
-### Completed core
+The development includes the proof of `GaleStewartGame.borel_determinacy`
+from [Sven Manthe's project](https://github.com/sven-manthe/A-formalization-of-Borel-determinacy-in-Lean),
+commit `42bc874b2357ca7e7573b31854a0d09761e11e41`, ported from Lean
+`4.28.0-rc1` to the pinned `4.36.0` APIs. The source modules under
+`Martin/Determinacy/BorelDet` retain Apache-2.0 attribution. This is an
+included proof, rather than an axiom or a call to an external checker.
+Manthe's formalization is described in
+[arXiv:2502.03432](https://arxiv.org/abs/2502.03432).
 
-The shuffle contraction, finite-table predictor, effective coding, recursive
-decoder, Borel fibre labeling, quantitative range bound, and cofinality are
-complete. Mathlib remains the only Lake dependency; Gordon's port is included
-with its proofs. The remaining step for the selected main result is the Borel
-cone theorem. The optional almost-everywhere statement remains outside this
-formalization path, and the code does not assert full Martin's Conjecture.
+For the cone deduction, `BorelGame.lean` applies determinacy to the full
+binary tree with Borel payoff `s ⊆ 2^ℕ`. It turns a winning strategy into a
+total function `σ : List Bool → Bool`. Values on the other player's turns
+are irrelevant; on its own turns, every play following the function lies
+in the winning strategy's subtree. Thus either some such `σ` forces
+membership in `s`, or some `σ` forces nonmembership.
 
-### Borel cone theorem
+`EffectivePlay.lean` proves the required computability independently of the
+game library. The single oracle `strategyCode σ` stores `σ` at the canonical
+codes of all finite bit strings. To form `play σ p z`, use `σ` on player `p`'s
+turns and write the successive bits of `z` on the opponent's turns. Finite
+histories are computed by relative primitive recursion; there is one program
+for all lengths, not a different computational hypothesis at each length.
+The chronological-prefix lemma connects those histories to the game-library
+notion of following a strategy. The actual Turing reductions are
 
-[Sven Manthe's project](https://github.com/sven-manthe/A-formalization-of-Borel-determinacy-in-Lean)
-already proves `GaleStewartGame.borel_determinacy` in
-`BorelDet.Proof.borel_determinacy`. Its published formalization is described
-in [arXiv:2502.03432](https://arxiv.org/abs/2502.03432).
+\[
+z\le_T\operatorname{play}(\sigma,p,z)
+\le_T\operatorname{strategyCode}(\sigma)\oplus z.
+\]
 
-The inspected project pins Lean `4.28.0-rc1`, so integration with this
-repository's `4.36.0` requires a version port. After that, the missing bridge
-is specifically computability-theoretic: code a winning strategy as a real,
-show the play is computable from the strategy and the opponent's real, and
-deduce the Turing cone dichotomy. A file named `pointed_trees` in that project
-uses a different notion of pointing and should not be mistaken for the
-computability-theoretic pointed-perfect-tree result.
+The first reduction simply extracts the opponent's parity of coordinates.
+If `strategyCode σ ≤_T z`, the displayed bounds give
+`play σ p z ≡_T z`. Consequently, for Turing-invariant `s`, a strategy that
+wins the membership game puts every real above its code in `s`; a strategy
+for the other player puts that entire cone in the complement. This is
+`borelConeTheorem` in `Determinacy/Cone.lean`.
+
+Finally, the above-identity set `{x | x ≤_T f(x)}` is Borel and Turing
+invariant. Its previously proved cofinality rules out a cone in its
+complement. Hence it contains a cone, which is precisely the conclusion of
+`countableToOne_partOne`.
+
+## Completed route and scope
+
+The main import graph contains the shuffle contraction, finite-table
+predictor, effective coding, recursive decoder, Borel fibre labeling,
+quantitative position-space range bound, Fubini cofinality argument, and
+Borel cone theorem. Mathlib remains the only Lake dependency; Gordon's
+Lusin–Novikov proof and Manthe's Borel determinacy proof are included as
+ported source. The final theorem exposes only Borelness, countable fibres,
+and Turing invariance as its hypotheses.
+
+The optional almost-everywhere result and full Martin's Conjecture remain
+outside the selected result. A file named `pointed_trees` in the determinacy
+port uses a different notion of pointing and does not formalize the
+computability-theoretic pointed-perfect-tree corollary discussed above.
 
 ### Why not simply invoke Lutz–Siskind?
 
@@ -560,9 +610,7 @@ Borel determinacy. The direct Fubini argument above avoids importing this
 stronger theorem or its foundational assumptions. See
 [Lutz–Siskind, §3.2](https://arxiv.org/html/2305.19646v3#S3.SS2).
 
-The next substantive work is discharging `BorelConeTheorem`.
-`countableToOne_partOne_of_borelCone` already connects that one remaining
-obligation to the main countable-to-one conclusion. The original
-`countableToOne_partOne_of_steifer` declaration retains its two explicit
-inputs; the coordinate-space route does not claim to instantiate its literal
-standard-`fairCoin` hypothesis.
+The original `countableToOne_partOne_of_steifer` declaration retains its two
+explicit inputs as a separate conditional API. The main theorem instead
+uses the proved position-space estimate and `borelConeTheorem`; it does not
+claim to instantiate the literal standard-`fairCoin` hypothesis.

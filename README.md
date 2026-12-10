@@ -1,13 +1,13 @@
 # Martin's Conjecture: the countable-to-one Borel case
 
-This Lean 4 project investigates the following consequence of Tomasz Steifer's
-[proposed quantitative range lemma](https://arxiv.org/abs/2612.13960):
+This Lean 4 project formalizes the following consequence of the quantitative
+argument in Tomasz Steifer's [preprint](https://arxiv.org/abs/2612.13960):
 
 > If `f : 2^ℕ → 2^ℕ` is Borel, countable-to-one, and preserves Turing equivalence,
 > then `x ≤_T f(x)` on a Turing cone.
 
-The development proves the deduction from Steifer's lemma to this conclusion,
-using actual Turing reducibility backed by Mathlib. It also proves the analytic
+The main declaration `Martin.countableToOne_partOne` uses actual Turing
+reducibility backed by Mathlib. Its proof includes the analytic
 majority-contraction lemma for explicit rational-column shuffles: if a Borel
 error event has probability at most `1/8`, the event that at least 32 of its 64
 shuffled children are errors has at most half that probability. This includes
@@ -17,34 +17,33 @@ It supplies a finite-prefix predictor compiled into an actual oracle program,
 primitive-recursive shuffles, and a recursive majority decoder with fair
 simulation of possibly diverging children. These now prove the sufficient
 position-space range bound for **Borel countable-to-one invariant maps**, using
-a checked port of Lusin–Novikov to construct the required fibre label.
+a port of Lusin–Novikov to construct the required fibre label. A port of Borel
+determinacy and an effective strategy-coding argument supply the Borel cone
+theorem and complete the deduction.
 
 ## Status
 
-**The main cone theorem is conditional only on `BorelConeTheorem`.**
-The new `countableToOne_partOne_of_borelCone` assumes Borelness, countable
-fibres, and Turing invariance, together with Martin's Borel cone dichotomy.
-The quantitative position-space bound, Borel fibre-label existence, recursive
-decoder, and cofinality argument are proved in the project.
+**The main theorem has only the three hypotheses on the function:** Borelness,
+countable fibres, and preservation of Turing equivalence. In `Martin/Main.lean`,
+`countableToOne_partOne` combines the quantitative position-space bound and
+Fubini cofinality argument with `borelConeTheorem`, proved in
+`Martin/Determinacy/Cone.lean`. No range lemma, fibre-label existence theorem,
+cone theorem, or determinacy assertion is an extra hypothesis of this result.
 
-`BorelConeTheorem` is an explicitly supplied proposition, not an axiom.
-Discharging it from Borel determinacy and effective strategy coding is the
-remaining step. This repository does **not** yet contain an unconditional
-formalization of the full cone conclusion, Steifer's nonuniversality theorem,
-or full Martin's Conjecture.
+This is the **Borel countable-to-one case of Part I**, not full Martin's
+Conjecture or Steifer's nonuniversality theorem. No uniformity is assumed of
+the map's preservation of Turing equivalence.
 
 The original `countableToOne_partOne_of_steifer` API retains explicit
 `SteiferLemma` and `BorelConeTheorem` arguments. The new direct route uses a
 sufficient position-space estimate and does not instantiate the literal
 standard-`fairCoin` statement in `SteiferLemma`.
 
-The library compiles on Lean and Mathlib **v4.36.0**. Its Lean source
-contains no `sorry`, `admit`, custom axiom declarations, or `native_decide`.
-The audit in `scripts/Audit.lean` reports kernel dependencies separately from
-the substantial assumptions visible in each theorem statement.
-For the checked main results it reports only the usual `propext`,
-`Classical.choice`, and `Quot.sound` axioms (a subset for program completeness),
-with no `sorryAx` or project-specific axioms.
+The development targets Lean and Mathlib **v4.36.0**, using the usual classical
+Lean foundations. The audit in `scripts/Audit.lean` reports kernel dependencies
+separately from the assumptions visible in theorem statements; the relevant
+standard axioms are `propext`, `Classical.choice`, and `Quot.sound`. The build
+and audit commands are given below.
 
 ### What is proved
 
@@ -58,9 +57,9 @@ with no `sorryAx` or project-specific axioms.
 | Uncountability of cones; exclusion of the constant alternative | `CountableToOne.not_constant_on_cone` | Proved |
 | Product-measure estimate from two section estimates | `Measure.three_quarters_le_prod_inter` | Proved |
 | Cofinality of the above-identity set | `cofinal_aboveIdentity_of_steiferBound` | Proved from the quantitative bound |
-| Countable-to-one Part I | `countableToOne_partOne_of_steifer` | Proved from the two named inputs |
+| Original conditional countable-to-one Part I | `countableToOne_partOne_of_steifer` | Proved from the two named inputs |
 | Countable-to-one only on one cone | `countableToOneOn_cone_partOne_of_steifer` | Proved from the same inputs |
-| Exact remaining constant-or-countable-fibres dichotomy | `borelPartOne_iff_countableDichotomy` | Proved from the same inputs |
+| Equivalence with the remaining constant-or-countable-fibres dichotomy | `borelPartOne_iff_countableDichotomy` | Conditional equivalence; the dichotomy is not proved |
 | Finite-support color estimate | `Combinatorics.energy_colorOperator_le` | Proved independently, without either input |
 | Explicit rational-column shuffles and their inverses | `Combinatorics/Shuffles.lean` | Constructed, with the color rule proved |
 | Walsh orthogonality, mean zero and finite Parseval identity | `Measure/Walsh.lean` | Proved |
@@ -89,8 +88,12 @@ with no `sorryAx` or project-specific axioms.
 | Borel fibre labels from countable fibres | `Descriptive.exists_fibreLabel_of_countable_fibres` | Proved on standard Borel spaces |
 | Quantitative range bound for countable-to-one maps | `countableToOne_position_range_bound` | Proved without a label or range-lemma assumption |
 | Cofinality of the above-identity set | `cofinal_aboveIdentity_of_countableToOne` | Proved without determinacy |
-| Countable-to-one Part I from the Borel cone theorem | `countableToOne_partOne_of_borelCone` | Only the cone theorem remains explicit |
+| Countable-to-one Part I from the Borel cone theorem | `countableToOne_partOne_of_borelCone` | Intermediate API with an explicit cone-theorem input |
 | Position-space bound implies the cone conclusion | `aboveIdentityOnCone_of_positionBound` | Proved from that bound and the Borel cone theorem |
+| Borel determinacy | `GaleStewartGame.borel_determinacy` | Manthe's proof ported into the project |
+| Effective play from a coded strategy and opponent | `Determinacy.play_reduces_join`, `Determinacy.opponent_reduces_play` | Actual Turing reductions |
+| Martin's Borel cone theorem | `borelConeTheorem` | Derived from Borel determinacy and effective play |
+| Borel countable-to-one Part I | `countableToOne_partOne` | Main theorem; only the hypotheses on the function |
 
 For the final cone deduction, the checked quantitative conclusion is a lower bound of `3/4`
 on the **product space of pairs** `(u,v)` for which
@@ -198,8 +201,8 @@ the resulting theorem is
 explicit separating Borel label for the fibres of `F`. It assumes neither the
 decoder nor the quantitative bound. From one global Borel fibre label for
 `f`, `aboveIdentityOnCone_of_fibreLabel` supplies the labels at every base and
-applies the existing Fubini/cone deduction. **The global label is now constructed
-from countable fibres; only the Borel cone theorem remains an external input.**
+applies the Fubini/cone deduction. The global label is constructed from countable
+fibres, and `borelConeTheorem` supplies the cone input for the final theorem.
 
 ### Checked Borel fibre-label milestone
 
@@ -221,14 +224,29 @@ countable fibres between standard Borel spaces.
 quantitative proof, and `cofinal_aboveIdentity_of_countableToOne` applies
 Fubini. Neither theorem assumes determinacy or a quantitative range lemma.
 
+### Borel determinacy and the cone theorem
+
+Sven Manthe's Borel determinacy proof is included in
+`Martin/Determinacy/BorelDet`, ported to the pinned Mathlib version. For the
+cone argument, a winning binary strategy is represented by a total function
+`σ : List Bool → Bool`, and all of its values are encoded in one oracle
+`strategyCode σ`.
+
+The opponent writes an arbitrary real `z` on its turns. The resulting play
+is computable from `strategyCode σ ⊕ z`, and `z` is computable from the play
+by taking the opponent's parity of coordinates. If `z` computes the strategy
+code, the play therefore has exactly the Turing degree of `z`. For a Borel
+Turing-invariant payoff set, the winning strategy forces either membership
+or nonmembership throughout the cone above its code. This proves the Borel
+cone dichotomy. Applied to the already proved cofinal set
+`{x | x ≤_T f(x)}`, it gives a cone contained in that set.
+
 ## Main theorem
 
-The selected main declaration now has only one substantial external input:
+The selected main declaration is:
 
 ```lean
-theorem countableToOne_partOne_of_borelCone
-    (hcone : BorelConeTheorem)
-    (f : Oracle → Oracle) (hf : Measurable f)
+theorem countableToOne_partOne (f : Oracle → Oracle) (hf : Measurable f)
     (hcountable : CountableToOne f) (hinv : TuringInvariant f) :
     AboveIdentityOnCone f
 ```
@@ -239,8 +257,8 @@ structure on Cantor space. Invariance means preservation of Turing equivalence;
 no uniformity or preservation of the reducibility ordering is assumed.
 
 The range-bound proof constructs the Borel fibre label, the tagged predictor,
-and the actual decoder. The final deduction applies the explicit Borel cone
-theorem to the proved cofinal above-identity set. See
+and the actual decoder. The final deduction applies the proved Borel cone
+theorem to the cofinal above-identity set. See
 [the proof and roadmap](docs/Proof-and-roadmap.md) for the full dependency path.
 
 ## Build and audit
@@ -253,16 +271,15 @@ lake build
 lake env lean scripts/Audit.lean
 ```
 
-`lean-toolchain` and `lake-manifest.json` pin the checked versions. The project
+`lean-toolchain` and `lake-manifest.json` pin the versions. The project
 depends only on Mathlib and its inherited packages; neither `klr`, `tt-auto`,
 nor an external determinacy project is a Lake dependency.
 
-## Remaining milestone
+## Scope and limitations
 
-Derive the Borel cone theorem from a port of the existing Borel determinacy
-formalization, including the computability of plays from coded strategies.
-The quantitative range bound and cofinality are complete for Borel
-countable-to-one invariant maps.
+The selected target is the cone conclusion for Borel countable-to-one invariant
+maps. The optional almost-everywhere statement and the open cases of Martin's
+Conjecture are outside this development's main theorem.
 
 The literal standard-`fairCoin` `SteiferLemma` proposition is not instantiated
 by the position-space route. The mathematical claim of a proof in ZF+DC is
@@ -297,9 +314,16 @@ commit `0f35b27d7c8f86dc17cc87085e399e9957bf6541`. Its single file is split
 into three modules and updated for the pinned Mathlib APIs. The topology
 refinement and least-piece labeling bridges are added here.
 
+The Borel determinacy modules are ported from
+[sven-manthe/A-formalization-of-Borel-determinacy-in-Lean](https://github.com/sven-manthe/A-formalization-of-Borel-determinacy-in-Lean),
+commit `42bc874b2357ca7e7573b31854a0d09761e11e41`, retaining Apache-2.0
+attribution. The proof is included in the import graph; it is not introduced
+as an axiom. The binary-game bridge, effective strategy coding, and Turing
+cone deduction are added here.
+
 The Fubini consequence and Walsh-based finite-support formulation were proposed
-in the accompanying Claude draft dated December 9, 2026. This project simplifies
-the deduction by applying Steifer's countable-to-one lemma directly.
+in the accompanying Claude draft dated December 9, 2026. This project follows
+the direct quantitative-range-bound and Fubini route to the cone conclusion.
 
 - Tomasz Steifer, [*On the nonuniversality of Turing equivalence*](https://arxiv.org/abs/2612.13960),
   especially Lemma 3.1. This is a new, unrefereed preprint.

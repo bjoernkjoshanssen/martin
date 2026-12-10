@@ -4,12 +4,13 @@ public import Martin.Descriptive.BorelLift
 public import Martin.RangeBound
 
 /-!
-# The countable-to-one range bound and the remaining cone step
+# The Borel countable-to-one range bound
 
 Lusin–Novikov supplies the Borel fibre labels needed by the recursive-decoder
 argument. The position-space probability estimate and cofinality are therefore
 proved from Borelness, countable fibres, and Turing invariance alone. The cone
-conclusion still displays the Borel cone theorem as an explicit argument.
+deduction in this module displays the Borel cone theorem as an explicit
+argument. `Martin.Main` supplies its proof and exports the main result.
 -/
 
 @[expose] public section
@@ -39,8 +40,8 @@ theorem cofinal_aboveIdentity_of_countableToOne (f : Oracle → Oracle)
     (steiferBound_positionCoin hf
       (fun b => (countableToOne_position_range_bound f hf hcountable hinv b).le))
 
-/-- Part I for Borel countable-to-one maps, with only the Borel cone theorem
-remaining as a substantial external input. -/
+/-- Part I for Borel countable-to-one maps, with the cone-theorem proof passed
+explicitly. `countableToOne_partOne` in `Martin.Main` supplies that proof. -/
 theorem countableToOne_partOne_of_borelCone (hcone : BorelConeTheorem)
     (f : Oracle → Oracle) (hf : Measurable f)
     (hcountable : CountableToOne f) (hinv : TuringInvariant f) :
