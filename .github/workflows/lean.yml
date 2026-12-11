@@ -1,0 +1,34 @@
+name: Lean build and measurable extension
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  lean:
+    runs-on: ubuntu-24.04
+    env:
+      LEAN_NUM_THREADS: 2
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: leanprover/lean-action@ba3fdfe5c4476c925da13bf11a005ddb47e47aee # v1
+        with:
+          auto-config: 'false'
+          build: 'true'
+          build-args: Martin Challenge Solution
+          test: 'false'
+          lint: 'false'
+          use-mathlib-cache: 'true'
+          leanchecker: 'true'
+          leanchecker-args: Martin.MeasurableCountableToOne
+      - name: Check extension axiom dependencies
+        run: lake env lean scripts/AuditMeasurable.lean
+      - name: Display complete theorem audit
+        run: lake env lean scripts/Audit.lean

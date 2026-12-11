@@ -49,6 +49,12 @@ import Martin
 #print axioms Martin.play_equivalent_of_strategy_reduces
 #print axioms Martin.borelConeTheorem
 #print axioms Martin.countableToOne_partOne
+#print axioms Martin.exists_conull_measurable_restriction
+#print axioms Martin.exists_finitePredictor_on_conull
+#print axioms Martin.countableToOne_aemeasurable_position_range_bound
+#print axioms Martin.Measure.three_quarters_le_prod_inter₀
+#print axioms Martin.cofinal_aboveIdentity_of_universallyMeasurable_countableToOne
+#print axioms Martin.countableToOne_partOne_of_local_determinacy
 #print axioms Martin.aboveIdentityOnCone_of_positionBound
 #print axioms Martin.Measure.three_quarters_le_prod_inter
 #print axioms Martin.Computability.OracleCode.turingReducible_iff_exists_code
@@ -91,3 +97,5 @@ import Martin
 #check Martin.borelConeTheorem
 -- The final statement assumes only Borelness, countable fibres, and invariance.
 #check Martin.countableToOne_partOne
+#check Martin.cofinal_aboveIdentity_of_universallyMeasurable_countableToOne
+#check Martin.countableToOne_partOne_of_local_determinacy

@@ -1,4 +1,4 @@
-# Martin's Conjecture: the countable-to-one Borel case
+# Martin's Conjecture: the countable-to-one case
 
 This Lean 4 project formalizes the following consequence of the quantitative
 argument in Tomasz Steifer's [preprint](https://arxiv.org/abs/2612.13960):
@@ -44,6 +44,32 @@ Lean foundations. The audit in `scripts/Audit.lean` reports kernel dependencies
 separately from the assumptions visible in theorem statements; the relevant
 standard axioms are `propext`, `Classical.choice`, and `Quot.sound`. The build
 and audit commands are given below.
+
+### Extension beyond Borel maps
+
+The supplementary theorem
+`Martin.countableToOne_partOne_of_local_determinacy` proves the cone conclusion
+for **universally measurable**, countable-to-one, Turing-invariant maps,
+assuming determinacy of the binary game with the particular payoff
+`{x | Reduces x (f x)}`. The intermediate theorem
+`cofinal_aboveIdentity_of_universallyMeasurable_countableToOne` proves
+cofinality without any determinacy hypothesis.
+
+Universal measurability is defined by `AEMeasurable f μ` for every Borel
+probability measure `μ`. It supplies the completed measurability of all
+fixed-base and joint pullbacks used in the proof. Lusin–Novikov and the
+finite predictor are applied on Borel conull restrictions; the existing
+oracle decoder and contraction proof then give the same quantitative bound.
+
+The [extension account](docs/MeasurableExtension.md) gives the exact statement,
+proof, and foundational scope. ZF + DC + AD supplies the hypotheses in
+ordinary mathematics, but that set-theoretic implication is not formalized
+here. The theorem has explicit local assumptions and introduces no global
+AD axiom. The root Palomar challenge and comparator continue to select the
+unconditional Borel theorem.
+
+`scripts/AuditMeasurable.lean` enforces the standard-axiom reports for the new
+principal declarations, and the Lean workflow builds and checks the extension.
 
 ### What is proved
 
@@ -269,6 +295,7 @@ With [elan](https://github.com/leanprover/elan) installed:
 lake exe cache get
 lake build
 lake env lean scripts/Audit.lean
+lake env lean scripts/AuditMeasurable.lean
 ```
 
 `lean-toolchain` and `lake-manifest.json` pin the versions. The project
@@ -277,9 +304,11 @@ nor an external determinacy project is a Lake dependency.
 
 ## Scope and limitations
 
-The selected target is the cone conclusion for Borel countable-to-one invariant
-maps. The optional almost-everywhere statement and the open cases of Martin's
-Conjecture are outside this development's main theorem.
+The selected Palomar target is the cone conclusion for Borel countable-to-one
+invariant maps. The supplementary theorem extends the measure argument to
+universally measurable maps and assumes determinacy of their particular
+above-identity payoff. The optional almost-everywhere strengthening and the
+open cases of Martin's Conjecture are outside the selected route.
 
 The literal standard-`fairCoin` `SteiferLemma` proposition is not instantiated
 by the position-space route. The mathematical claim of a proof in ZF+DC is
