@@ -8,9 +8,10 @@ public import Martin.PositionBound
 public import Martin.RangeBound
 public import Martin.BorelCountableToOne
 public import Martin.Main
+public import Martin.MeasurableCountableToOne
 
 /-!
-# Martin's Conjecture: countable-to-one Borel functions
+# Martin's Conjecture: countable-to-one functions
 
 This project proves the Borel countable-to-one case of Part I of Martin's
 Conjecture using actual Mathlib-backed Turing reducibility. Lusin–Novikov
@@ -19,4 +20,10 @@ oracle predictor, and fair recursive decoder prove the position-space range
 bound. Fubini gives cofinality, and the Borel cone theorem follows from Borel
 determinacy and effective strategy coding. The final `countableToOne_partOne`
 has only the three hypotheses on the function itself.
+
+The supplementary `countableToOne_partOne_of_local_determinacy` extends the
+argument to universally measurable maps, with determinacy of the single
+above-identity payoff as an explicit hypothesis. Its conull-domain predictor
+and completed-measure Fubini step reuse the same decoder and contraction.
+No global AD principle or formal set-theoretic interpretation is assumed.
 -/
