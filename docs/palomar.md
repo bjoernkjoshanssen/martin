@@ -1,49 +1,74 @@
 # Palomar submission package
 
-## Advertised result
+## Registration and proposed revision
 
-The entry selects one theorem:
+[PALOMAR-2026-12-11-000059 v1](https://palomar-registry.org/entry?id=PALOMAR-2026-12-11-000059&version=1)
+registers the Borel countable-to-one theorem at commit
+`7f9c7073a8714f08bd471a219c4964ada9349beb` of
+`bjoernkjoshanssen/martin`, using the root `comparator.json` and
+`formalization.yaml`.
+
+This snapshot prepares a proposed **version 2** retaining the original theorem
+and adding its universally measurable extension under explicit local
+determinacy. Version 2 is not claimed to be registered. The repository,
+project directory, and Comparator configuration path are unchanged.
+
+## Advertised results
+
+The Comparator configuration selects exactly two theorems:
 
 ```text
 PalomarMartin.countableToOne_partOne
+PalomarMartin.countableToOne_partOne_of_binaryDeterminacy
 ```
 
-For a Borel function `f : (ℕ → Bool) → (ℕ → Bool)` with countable literal
-fibres that preserves Turing equivalence, there is a base `b` such that every
-`x ≥_T b` satisfies `x ≤_T f(x)`. The equivalence-preservation hypothesis has
-no uniformity requirement. All notions have their ordinary meanings:
-Cantor-space Borel measurability, Mathlib's actual relative-recursive Turing
-reducibility, and countability of each inverse image of a single output real.
+Both conclude that there is a base `b` such that every `x ≥_T b` satisfies
+`x ≤_T f(x)`, for a map `f : (ℕ → Bool) → (ℕ → Bool)` with countable literal
+fibres that preserves Turing equivalence. The first assumes Borelness and
+has no additional determinacy hypothesis. The second assumes universal
+measurability and determinacy of the particular payoff `{x | x ≤_T f(x)}`.
 
-This is the Borel countable-to-one case of Part I of Martin's Conjecture.
-The entry does not claim full Martin's Conjecture, Part II, Steifer's
-nonuniversality theorem, the optional single-real almost-everywhere
-strengthening, or a formal analysis of foundational strength over ZF+DC.
+Universal measurability means `AEMeasurable f μ` for every Borel probability
+measure `μ`. Binary determinacy is defined directly: one player has a total
+strategy on finite binary histories winning every infinite play that follows
+it. Both definitions are fixed in the independent Challenge. Turing reducibility
+is Mathlib's actual relative-recursive reducibility. Invariance has no
+uniformity requirement, and countability concerns inverse images of single
+output reals.
+
+These are countable-to-one cases of Part I of Martin's Conjecture. The package
+does not claim full Martin's Conjecture, Part II, Steifer's nonuniversality
+theorem, the optional single-real almost-everywhere strengthening, or a formal
+derivation in ZF + DC + AD. The AD interpretation is mathematical context;
+the stronger Lean statement has explicit regularity and local-game hypotheses.
 
 ## Files and verification boundary
 
 | File | Role |
 |---|---|
 | `Challenge.lean` | Small independent statement, importing Mathlib alone and fixing the full project-specific definition closure. |
-| `Solution.lean` | The same advertised theorem, proved using `Martin.countableToOne_partOne`. |
-| `comparator.json` | Selects the single theorem and permits only `propext`, `Quot.sound`, and `Classical.choice`. |
+| `Solution.lean` | Both advertised theorems, proved from the Borel and measurable developments. |
+| `comparator.json` | Selects the two theorems and permits only `propext`, `Quot.sound`, and `Classical.choice`. |
 | `formalization.yaml` | Public abstract, precise scope, provenance, prior formalizations, human responsibility, automation, and review disclosures. |
 | `lean-toolchain`, `lakefile.toml`, `lake-manifest.json` | Pinned Lean/Mathlib 4.36.0 environment and complete dependency revisions. |
 | `LICENSE` | Apache-2.0 licence for this repository snapshot. |
 | `scripts/verify-comparator.sh` | Sandboxed local statement/axiom comparison and Lean-kernel replay. |
 | `.github/workflows/palomar-preflight.yml` | The current complete Palomar mechanical verification, pinned to an immutable upstream revision. |
 
-The Challenge's single deliberate `sorry` is a theorem-template hole. No
+The Challenge's two deliberate `sorry` occurrences are theorem-template holes. No
 definition is left for a solver to invent (`definition_names` is empty), and
 the proved development and Solution never import Challenge. The proof-status
 counts in `formalization.yaml` exclude this isolated statement template.
 
-The main proof includes the quantitative range estimate, Fubini cofinality,
+The Borel proof includes the quantitative range estimate, Fubini cofinality,
 the Lusin-Novikov proof port, Borel determinacy, and effective strategy coding.
-These are proved dependencies, not additional hypotheses or custom axioms.
+The extension reuses that quantitative argument on Borel conull restrictions,
+uses completed-measure Fubini, and applies the effective strategy argument to
+its explicit local determinacy hypothesis. It introduces no global AD axiom.
 The [proof notes](Proof-and-roadmap.md) explain the argument and the
-position-space measure adaptation. The README and metadata identify the
-immutable upstream revisions for all reused proof sources.
+position-space measure adaptation; the [extension account](MeasurableExtension.md)
+explains the extra regularity and game interfaces. The README and metadata
+identify the immutable upstream revisions for all reused proof sources.
 
 ## Reproducing the checks
 
@@ -53,10 +78,11 @@ From a checkout of the exact intended submission commit:
 lake exe cache get
 lake build Martin Solution Challenge
 lake env lean scripts/Audit.lean
+lake env lean scripts/AuditMeasurable.lean
 bash scripts/verify-comparator.sh
 ```
 
-The build produces one expected warning for the Challenge theorem template.
+The build produces two expected warnings for the Challenge theorem templates.
 The local Comparator script requires Linux, bubblewrap (`bwrap`), working
 unprivileged user namespaces, and the pinned Lean toolchain on `PATH`. It
 retains Comparator's sandbox. If that sandbox cannot start in a hosted
@@ -96,27 +122,33 @@ At <https://submit.palomar-registry.org/> use:
 | Comparator configuration | `comparator.json` |
 | Project directory | Repository root; leave the optional field blank |
 | Metadata path | Default `formalization.yaml`; leave the optional field blank |
-| Existing Palomar ID | Leave blank for this new result |
+| Existing Palomar ID | `PALOMAR-2026-12-11-000059` |
 | Relationship | The maintainer selects the responsible-author/maintainer option; an authorized delegate selects the approval option |
 
 The repository is the substantive development, not a thin wrapper around
 another repository. Its statement wrapper does not change that classification.
-No Palomar identifier is assigned or claimed by this preparation.
+For an API submission the existing-ID field is
+`"existing_id": "PALOMAR-2026-12-11-000059"`. Earlier versions remain unchanged;
+Palomar determines the next registered version after its review and
+registration process.
 
 Palomar's submission, mechanical verification, automated review, and the
 submitter's later decision to register are separate steps. A green preflight
 is not registration or human peer review. Follow the current
 [submission guide](https://palomar-registry.org/how-to-submit) for the final
-handoff. Automated clients should use the documented protocol at
-<https://submit.palomar-registry.org/llms.txt>; this repository does not create
-authentication challenges or submit on the maintainer's behalf.
+handoff. An automated client may use the documented tag-and-secret-gist
+protocol at <https://submit.palomar-registry.org/llms.txt> only with the required
+authenticated GitHub capabilities. If these are unavailable, the maintainer
+completes the browser submission; the client must not automate the sign-in or
+substitute another authentication mechanism. This preparation does not create
+an authentication challenge or submit a registry request.
 
 ## Provenance and responsibility
 
 The quantitative argument is adapted from Tomasz Steifer's
 [*On the nonuniversality of Turing equivalence*, arXiv:2612.13960v1](https://arxiv.org/abs/2612.13960v1),
 with the supplied Claude draft as preparatory input for the countable-to-one
-consequence. Connor Gordon's Lusin-Novikov proof and Sven Manthe's Borel
+consequence and its measurable extension. Connor Gordon's Lusin-Novikov proof and Sven Manthe's Borel
 determinacy proof are ported with attribution. Smaller computability helpers
 come from the pinned KLR and tt-auto sources listed in the README and metadata.
 

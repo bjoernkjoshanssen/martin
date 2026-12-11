@@ -2,18 +2,23 @@
 version: "v0.4"
 
 project:
-  name: "The Borel countable-to-one case of Martin's Conjecture Part I"
+  name: "Countable-to-one Martin's Conjecture Part I: Borel case and a measurable extension under local determinacy"
   description: >-
     Every Borel countable-to-one function on Cantor space that preserves
     Turing equivalence is above the identity on a Turing cone: there is a
-    real b such that x computes b implies that f(x) computes x. The
-    formalization uses Mathlib's actual Turing reducibility and assumes
-    neither uniform invariance nor preservation of the reducibility ordering.
-    It adapts Steifer's quantitative range argument, proves cofinality by
-    Fubini, and applies the Borel cone theorem. The required Lusin-Novikov
-    and Borel determinacy proofs are ported into the development, and the
-    computability and measure estimates are proved without additional
-    mathematical hypotheses.
+    real b such that x computes b implies that f(x) computes x. This
+    expanded version retains that theorem and adds the same conclusion
+    for universally measurable countable-to-one Turing-invariant functions,
+    provided the binary game with payoff {x : x is Turing reducible to f(x)}
+    is determined. Universal measurability and this particular determinacy
+    assertion are explicit hypotheses of the additional theorem; the Borel
+    theorem needs neither as an extra assumption. The independent statement
+    defines the game using total strategies on finite binary histories.
+    Both results use Mathlib's actual Turing reducibility, without uniform
+    invariance or order preservation. Steifer's quantitative range argument,
+    Fubini cofinality, Lusin-Novikov, and effective strategy coding are proved
+    dependencies. The passage from ZF+DC+AD to the additional hypotheses is
+    outside the formalization.
   authors:
     - "Bjørn Kjos-Hanssen"
   license: "Apache-2.0"
@@ -61,6 +66,18 @@ sources:
       Background for the Borel determinacy proof ported from the associated
       Lean repository identified under related_formalizations. This project
       adds effective binary-strategy coding and the Turing-cone deduction.
+  - title: "Martin's Conjecture Part I for countable-to-one functions: determinacy extension"
+    id: "martin_part1_countable_to_one(1).pdf, supplied by the maintainer on 10 December 2026, Section 11"
+    type: "unpublished AI-assisted note"
+    relationship: "adapts"
+    note: >-
+      The updated Claude-produced proof sketch proposed the extension beyond
+      Borel functions using universal measurability and determinacy. The Lean
+      proof uses finite Borel conull restrictions, completed-measure Fubini,
+      and an explicit determinacy hypothesis for the above-identity payoff.
+      Its set-theoretic ZF+DC+AD interpretation is not formalized. The note
+      is preparatory input, not an independently reviewed source, and the
+      exact Claude model version was not recorded.
 
 related_formalizations:
   - id: "https://github.com/crgordon0/LusinNovikovLean/tree/0f35b27d7c8f86dc17cc87085e399e9957bf6541"
@@ -95,24 +112,36 @@ related_formalizations:
 
 status:
   scope: >-
-    The single compared theorem is the Borel countable-to-one case of
-    Part I of Martin's Conjecture for functions from Cantor space to itself.
-    Countable-to-one means countable literal fibres. Invariance means
-    preservation of Turing equivalence, without a uniformity requirement.
-    The conclusion holds on a Turing cone. Lusin-Novikov, the quantitative
-    range estimate, Fubini cofinality, Borel determinacy, and effective
-    strategy coding are proved dependencies. Full Martin's Conjecture,
+    Two compared theorems concern countable-to-one Turing-invariant maps
+    from Cantor space to itself. The first retains the Borel cone theorem
+    registered as PALOMAR-2026-12-11-000059 version 1. The second assumes
+    universal measurability and determinacy of its particular above-identity
+    binary payoff and proves the same cone conclusion. Countable-to-one
+    means countable literal fibres; invariance means preservation of Turing
+    equivalence without a uniformity requirement. Universal measurability
+    means AEMeasurable for every Borel probability measure. Determinacy is
+    expressed by existence of a total strategy winning every compatible
+    play for one of the two alternating players. The quantitative estimate,
+    cofinality, and cone deduction are proved; Borel determinacy discharges
+    the game hypothesis in the first theorem. Full Martin's Conjecture,
     Part II, the optional single-real almost-everywhere strengthening,
-    Steifer's nonuniversality theorem, and a foundational-strength analysis
-    over ZF with dependent choice are outside the result. Palomar
-    registration and independent human peer review are not claimed.
-  # Counts exclude the single deliberate theorem-template hole in Challenge.
+    Steifer's nonuniversality theorem, and a formal ZF+DC+AD interpretation
+    are outside the selected results. This snapshot prepares an expanded
+    version 2; registration of that version and independent human peer
+    review are not claimed.
+  # Counts exclude the two deliberate theorem-template holes in Challenge.
   sorry_count: 0
   sorry_in_definitions: 0
   axioms: ["propext", "Classical.choice", "Quot.sound"]
   main_results:
-    - declaration: "Martin.countableToOne_partOne"
-      file: "Martin/Main.lean"
+    - declaration: "PalomarMartin.countableToOne_partOne"
+      file: "Solution.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      comparator_config: "comparator.json"
+      literature_dependencies: []
+    - declaration: "PalomarMartin.countableToOne_partOne_of_binaryDeterminacy"
+      file: "Solution.lean"
       sorry_count: 0
       axioms: ["propext", "Classical.choice", "Quot.sound"]
       comparator_config: "comparator.json"
@@ -137,19 +166,23 @@ automation:
         the most economical direct route, excluding the optional
         almost-everywhere strengthening. Agents retained explicit hypotheses
         until their proofs were supplied, used actual Turing reducibility,
-        and completed the selected theorem without proof admissions.
+        and completed the selected theorems without proof admissions. The
+        maintainer subsequently requested the universally measurable
+        extension with local determinacy and an expanded registry version,
+        while explicitly leaving the set-theoretic interpretation outside
+        the Lean development.
     - method: "other"
       models: ["Claude (exact model version not recorded)"]
       framework: "Preparatory mathematical conversation and supplied draft"
       tool_setup: >-
-        The maintainer supplied a Claude-produced note proposing the
-        countable-to-one consequence and discussing possible formalization.
+        The maintainer supplied Claude-produced notes proposing the
+        countable-to-one consequence and the determinacy extension.
         The Lean development was checked independently of those suggestions.
   spend_usd: "Not tracked."
   notes: >-
     Bjørn Kjos-Hanssen supplied the mathematical question, research direction,
     feedback, repository maintenance, and approval to merge the completed
-    result and prepare this entry. AI agents generated and revised the new
+    proof and prepare this expanded entry. AI agents generated and revised the new
     Lean proofs, ports, and documentation. GPT-6 Astra Pro is the recorded
     model for completion and registry preparation; exact per-turn identifiers
     for every earlier session were not separately logged. AI systems are
@@ -165,9 +198,17 @@ fidelity:
     supply the majority contraction. The decoder fairly simulates partial
     child computations, and the Fubini argument on pairs gives cofinality
     directly. These adaptations introduce no extra hypothesis in the
-    compared cone theorem. The two descriptive-set-theoretic proof ports
-    retain their mathematical content and source attribution. The proof
-    uses ordinary classical Lean foundations; no ZF+DC strength claim is made.
+    Borel cone theorem. For the additional theorem, the actual function is
+    restricted to a Borel conull set; a finite intersection handles all
+    one-step shuffle observations, and completed-measure Fubini supplies
+    cofinality. Universal measurability and determinacy of the one payoff
+    are explicit hypotheses. The independent determinacy definition uses
+    finite binary histories, and a proved adapter obtains it from the
+    original game-library definition. The two descriptive-set-theoretic
+    proof ports retain their mathematical content and source attribution.
+    The development uses ordinary classical Lean foundations. It assumes
+    no global AD axiom and does not formalize the implication from ZF+DC+AD
+    to its regularity and local determinacy hypotheses.
 
 review:
   status: "agent-reviewed"
@@ -177,8 +218,11 @@ review:
     Borel definitions, fibre labels, program uniformity, partial decoder
     semantics, measure estimates, strategy coding, and final theorem scope.
     The proof development was built and axiom-audited locally. The maintainer
-    reviewed progress and approved the proof merge. These checks are not
-    independent human peer review and do not constitute Palomar registration.
+    reviewed progress and merged the Borel proof and the measurable extension.
+    Version 1 of PALOMAR-2026-12-11-000059 registers the Borel theorem only.
+    The expanded statement is prepared for a new review at its exact commit.
+    These checks are not independent human peer review and do not themselves
+    register the additional theorem.
     Comparator and full preflight outcomes are recorded in the repository's
     CI runs for the exact commit, separately from the mathematical review.
 
@@ -195,6 +239,19 @@ alignment:
         definition closure of the theorem statement. Solution imports the
         completed development. The only hypotheses on f are Borelness,
         countable literal fibres, and preservation of Turing equivalence.
+    - source: "Universally measurable extension under determinacy of the above-identity binary payoff"
+      lean: "PalomarMartin.countableToOne_partOne_of_binaryDeterminacy"
+      module: "Solution"
+      status: "proved"
+      note: >-
+        A wrapper around Martin.countableToOne_partOne_of_binaryDeterminacy.
+        Challenge independently defines universal measurability and binary
+        determinacy, with Mathlib-only imports. The function hypotheses are
+        universal measurability, countable literal fibres, and preservation
+        of Turing equivalence; the additional local hypothesis asserts
+        determinacy of the payoff {x | Reduces x (f x)}. The conclusion is
+        AboveIdentityOnCone f. No global regularity or AD principle is
+        assumed, and no formal derivation in ZF+DC+AD is claimed.
 
 acknowledgements: >-
   The quantitative argument is due to Tomasz Steifer. The Lusin-Novikov and

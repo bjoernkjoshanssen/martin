@@ -99,3 +99,7 @@ import Martin
 #check Martin.countableToOne_partOne
 #check Martin.cofinal_aboveIdentity_of_universallyMeasurable_countableToOne
 #check Martin.countableToOne_partOne_of_local_determinacy
+#print axioms Martin.Determinacy.binaryDetermined_of_game_determined
+#print axioms Martin.Determinacy.binaryDetermined_of_measurableSet
+#print axioms Martin.countableToOne_partOne_of_binaryDeterminacy
+#check Martin.countableToOne_partOne_of_binaryDeterminacy

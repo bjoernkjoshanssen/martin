@@ -14,9 +14,32 @@ principle is introduced.
 
 The existing theorem `Martin.countableToOne_partOne` still proves the Borel
 case with just Borelness, countable fibres, and Turing invariance as its
-hypotheses. The current root Palomar challenge and comparator select that
-unconditional Borel theorem. The measurable extension is a supplementary
-result, with its additional hypothesis visible in its statement.
+hypotheses. The proposed version 2 Palomar package selects both that theorem
+and the measurable extension through the explicit game interface below.
+
+## Independent game statement
+
+`Martin.Determinacy.BinaryDetermined s` spells out determinacy using only
+finite binary histories, total strategies, and natural-number parity:
+
+```lean
+(∃ σ : List Bool → Bool, ∀ x : Oracle,
+  (∀ n, n % 2 = 0 → x n = σ (Stream'.take n x)) → x ∈ s) ∨
+(∃ σ : List Bool → Bool, ∀ x : Oracle,
+  (∀ n, n % 2 = 1 → x n = σ (Stream'.take n x)) → x ∉ s)
+```
+
+The first player moves at even times and wins on `s`; the second moves at
+odd times and wins on its complement. `BinaryPayoff.lean` proves that native
+game-library determinacy implies this interface, and that this interface
+gives the cone dichotomy for invariant payoffs. It is proved for every Borel
+payoff as well.
+
+`Martin.countableToOne_partOne_of_binaryDeterminacy` combines that cone
+argument with the existing measurable cofinality theorem. This is the version
+reproduced independently in `Challenge.lean`, so the statement can import only
+Mathlib and Lean core without importing the project's game implementation.
+The native `countableToOne_partOne_of_local_determinacy` theorem is unchanged.
 
 ## Exact regularity assumption
 
@@ -92,6 +115,7 @@ are outside the selected route to the cone conclusion.
 | `countableToOne_aemeasurable_position_range_bound` | The completed-measurable fixed-base range bound |
 | `cofinal_aboveIdentity_of_universallyMeasurable_countableToOne` | Cofinality, without any determinacy hypothesis |
 | `countableToOne_partOne_of_local_determinacy` | A cone, assuming determinacy of the particular payoff |
+| `countableToOne_partOne_of_binaryDeterminacy` | The same cone conclusion with the explicit total-strategy hypothesis used by Palomar |
 
 ## Relation to the AD argument
 
@@ -128,6 +152,7 @@ principal declarations. Its permitted dependencies are `propext`,
 conditions remain visible theorem hypotheses. The Lean verification workflow
 also checks the extension with the toolchain's `leanchecker`.
 
-The root Palomar preflight continues to check the independently stated Borel
-result. A future registry entry for the extension should reproduce its local
-measurability and determinacy hypotheses explicitly.
+The root Palomar preflight checks the independently stated Borel result and
+the extension with explicit local measurability and binary determinacy
+hypotheses. The [submission notes](palomar.md) identify the registered version 1
+and the proposed version 2 package; verification alone is not registration.

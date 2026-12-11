@@ -27,7 +27,7 @@ jobs:
           lint: 'false'
           use-mathlib-cache: 'true'
           leanchecker: 'true'
-          leanchecker-args: Martin.MeasurableCountableToOne
+          leanchecker-args: Solution
       - name: Check extension axiom dependencies
         run: lake env lean scripts/AuditMeasurable.lean
       - name: Display complete theorem audit
