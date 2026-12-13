@@ -103,3 +103,11 @@ import Martin
 #print axioms Martin.Determinacy.binaryDetermined_of_measurableSet
 #print axioms Martin.countableToOne_partOne_of_binaryDeterminacy
 #check Martin.countableToOne_partOne_of_binaryDeterminacy
+
+-- Random slices, through the dyadic gain dichotomy (Lemmas 3–5).
+#print axioms Martin.RandomSlice.change_of_conditioning_log
+#print axioms Martin.RandomSlice.BinaryGap.bounded_gap
+#print axioms Martin.RandomSlice.block_concentration
+#print axioms Martin.RandomSlice.Blocks.read_concentration
+#print axioms Martin.RandomSlice.Blocks.gain_regimes
+#check Martin.RandomSlice.Blocks.gain_regimes
