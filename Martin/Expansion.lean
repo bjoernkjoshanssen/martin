@@ -5,6 +5,7 @@ public import Mathlib.Data.Fintype.BigOperators
 public import Mathlib.Data.Fintype.Powerset
 public import Mathlib.Algebra.Order.BigOperators.Group.Finset
 public import Mathlib.Tactic.Ring
+public import Mathlib.Algebra.BigOperators.Ring.Finset
 public import Mathlib.Data.Nat.Choose.Bounds
 public import Mathlib.Order.Interval.Finset.Nat
 public import Mathlib.Tactic.ByContra
@@ -45,7 +46,7 @@ private theorem swap_bound {A R L : Finset (Y × Z)} {i : Y × Z}
   have spec (σ : Equiv.Perm (Y × Z)) (hs : σ ∈ hits R (insert i L)) :
       rep σ ∈ R ∧ (σ i).1 = (σ (rep σ)).1 := by
     have h := mem_hits.mp hs i (mem_insert_self _ _)
-    simp only [rep, dif_pos h]
+    simp only [rep, dite_eq_left h]
     exact h.choose_spec
   let turn (σ : Equiv.Perm (Y × Z)) (x : Y × Z) := (Equiv.swap i x).trans σ
   have fixed (σ : Equiv.Perm (Y × Z)) {x j : Y × Z} (hx : x ∈ Aᶜ)
@@ -113,7 +114,6 @@ theorem hits_bound {A R L : Finset (Y × Z)} {B : ℕ}
       _ = (hits R L).card * B ^ L.card * (B * (R.card * Fintype.card Z)) := by ring
       _ ≤ _ := Nat.mul_le_mul (ih sub hdis) hB
 
-
 /-- A permutation is bad if it loses more than a 1/e fraction of A. -/
 def bad (A : Finset (Y × Z)) (e : ℕ) : Finset (Equiv.Perm (Y × Z)) :=
   univ.filter fun σ => A.card < e * (A.card - (A.image fun i => (σ i).1).card)
@@ -128,7 +128,7 @@ private theorem representatives (A : Finset (Y × Z)) (σ : Equiv.Perm (Y × Z))
   let pick (y : Y) := if h : ∃ i ∈ A, q i = y then h.choose else a
   have spec (y : Y) (hy : y ∈ A.image q) : pick y ∈ A ∧ q (pick y) = y := by
     have h := mem_image.mp hy
-    simp only [pick, dif_pos h]
+    simp only [pick, dite_eq_left h]
     exact h.choose_spec
   refine ⟨(A.image q).image pick, mem_powerset.mpr ?_, card_image_le, mem_hits.mpr ?_⟩
   · intro i hi
@@ -174,14 +174,14 @@ theorem bad_bound (A : Finset (Y × Z)) {e M : ℕ} (hm : 0 < M)
     (hits_bound (mem_powerset.mp hr) sdiff_subset
       (Finset.disjoint_left.mpr fun _ h => (mem_sdiff.mp h).2) hp hb)
 
-
 private theorem amplify {b T M D N k : ℕ} (hk : 1 ≤ k) (hn : 0 < N)
     (hs : b * M ^ k ≤ 2 ^ k * T) (hD : 2 ^ D * N ^ 3 ≤ M ^ D) :
     b ^ D * (N ^ k * N ^ 2) ≤ T ^ D := by
   have h : N ^ k * N ^ 2 ≤ (N ^ 3) ^ k := by
     rw [← pow_add, ← pow_mul]
     exact Nat.pow_le_pow_right hn (by omega)
-  apply Nat.le_of_mul_le_mul_right _ (show 0 < (2 ^ D) ^ k from Nat.pow_pos (Nat.pow_pos (by decide)))
+  apply Nat.le_of_mul_le_mul_right _
+    (show 0 < (2 ^ D) ^ k from Nat.pow_pos (Nat.pow_pos (by decide)))
   calc
     _ ≤ b ^ D * (N ^ 3) ^ k * (2 ^ D) ^ k :=
       Nat.mul_le_mul_right _ (Nat.mul_le_mul_left _ h)
@@ -191,6 +191,7 @@ private theorem amplify {b T M D N k : ℕ} (hk : 1 ≤ k) (hn : 0 < N)
     _ ≤ (2 ^ k * T) ^ D := Nat.pow_le_pow_left hs D
     _ = _ := by rw [mul_pow, ← pow_mul, ← pow_mul, Nat.mul_comm D k, Nat.mul_comm]
 
+omit [DecidableEq Z] in
 /-- One fixed family works for every set of size at most K. The choice of
 which member has a large image may depend on the set. -/
 theorem exists_family {e M D K : ℕ} (hm : 0 < M) (hd : 0 < D)
@@ -252,5 +253,73 @@ theorem exists_family {e M D K : ℕ} (hm : 0 < M) (hd : 0 < D)
   refine mem_biUnion.mpr ⟨A.card, mem_Icc.mpr ⟨by omega, ha⟩, ?_⟩
   refine mem_biUnion.mpr ⟨A, mem_powersetCard.mpr ⟨subset_univ _, rfl⟩, ?_⟩
   exact Fintype.mem_piFinset.mpr fun i => mem_filter.mpr ⟨mem_univ _, h i⟩
+
+omit [DecidableEq Z] in
+/-- Leave at least p/u bits of slack in the exponent of the set size.
+The number of permutations depends only on u and the loss denominator e. -/
+theorem word_family {e u p k : ℕ} (he : 0 < e) (hu : 0 < u)
+    (hp : (4 * e + 2) * u ≤ p) (hk : p ≤ (p - k) * u)
+    (hy : Fintype.card Y = 2 ^ p) (hz : Fintype.card Z = 2 ^ (2 * p)) :
+    ∃ π : Fin (9 * (2 * e * u)) → Equiv.Perm (Y × Z),
+      ∀ A : Finset (Y × Z), A.card ≤ 2 ^ k →
+        ∃ s, e * (A.card - (A.image fun i => (π s i).1).card) ≤ A.card := by
+  let t := 2 * e * u
+  let m := p / t + 2
+  have ht : 0 < t := Nat.mul_pos (Nat.mul_pos (by decide) he) hu
+  have hgap := Nat.le_of_mul_le_mul_right (hp.trans hk) hu
+  have hdiv : 2 * (p / t * e) ≤ p - k := by
+    apply Nat.le_of_mul_le_mul_right _ hu
+    calc
+      _ = t * (p / t) := by unfold t; ring
+      _ ≤ p := Nat.mul_div_le p t
+      _ ≤ _ := hk
+  have hslack : m * e + k + 1 ≤ p := by
+    unfold m
+    rw [Nat.add_mul]
+    omega
+  have hsize : Fintype.card (Y × Z) = 2 ^ (3 * p) := by
+    rw [Fintype.card_prod, hy, hz, ← pow_add, show p + 2 * p = 3 * p by omega]
+  apply exists_family (M := 2 ^ m) (Nat.pow_pos (by decide)) (Nat.mul_pos (by decide) ht)
+  · rw [hsize]
+    exact Nat.pow_lt_pow_right (by decide : 1 < 2) (by omega)
+  · rw [hsize, hz, ← pow_mul, ← pow_add, ← pow_add]
+    have h : 2 ^ (m * e + (k + 2 * p)) + 2 ^ k ≤ (2 : ℕ) ^ (3 * p) := by
+      calc
+        _ ≤ 2 ^ (m * e + (k + 2 * p)) + 2 ^ (m * e + (k + 2 * p)) :=
+          Nat.add_le_add (le_refl _) (Nat.pow_le_pow_right (by decide) (by omega))
+        _ = 2 ^ (m * e + (k + 2 * p) + 1) := by rw [pow_succ, Nat.mul_two]
+        _ ≤ _ := Nat.pow_le_pow_right (by decide) (by omega)
+    omega
+  · rw [hsize, ← pow_mul, ← pow_add, ← pow_mul]
+    apply Nat.pow_le_pow_right (by decide : 0 < 2)
+    have hl : p ≤ t * (p / t) + t := by
+      have := Nat.mod_add_div p t
+      have := Nat.mod_lt p ht
+      omega
+    change 9 * t + 3 * p * 3 ≤ m * (9 * t)
+    calc
+      _ ≤ 9 * t + 3 * (t * (p / t) + t) * 3 := by omega
+      _ = _ := by unfold m; ring
+
+omit [Fintype Y] in
+/-- The cardinality step in Proposition 7. A may initially be larger than K.
+A uniform upper bound on every image lets us first rule out a K-subset. -/
+theorem small_of_small_images {X I : Type} {q : I → X → Y} {K e m : ℕ}
+    (expand : ∀ B : Finset X, B.card ≤ K →
+      ∃ s, e * (B.card - (B.image (q s)).card) ≤ B.card)
+    (gap : K < e * (K - m)) (A : Finset X) (small : ∀ s, (A.image (q s)).card ≤ m) :
+    A.card < K ∧ e * (A.card - m) ≤ A.card := by
+  have bound (B : Finset X) (h : B ⊆ A) (hk : B.card ≤ K) :
+      e * (B.card - m) ≤ B.card := by
+    obtain ⟨s, hs⟩ := expand B hk
+    have hi : (B.image (q s)).card ≤ m := (card_le_card (image_subset_image h)).trans (small s)
+    exact le_trans (Nat.mul_le_mul_left e (by omega)) hs
+  have lt : A.card < K := by
+    by_contra! h
+    obtain ⟨B, hb, heq⟩ := exists_subset_card_eq h
+    have := bound B hb heq.le
+    rw [heq] at this
+    exact gap.not_ge this
+  exact ⟨lt, bound A (Subset.refl _) lt.le⟩
 
 end Martin.RandomSlice.Expansion

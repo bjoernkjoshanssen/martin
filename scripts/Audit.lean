@@ -114,3 +114,5 @@ import Martin
 #print axioms Martin.RandomSlice.Expansion.hits_bound
 #print axioms Martin.RandomSlice.Expansion.bad_bound
 #print axioms Martin.RandomSlice.Expansion.exists_family
+#print axioms Martin.RandomSlice.Expansion.word_family
+#print axioms Martin.RandomSlice.Expansion.small_of_small_images
