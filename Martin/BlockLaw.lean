@@ -1,6 +1,7 @@
 module
 
 public import Martin.Conditioning
+public import Mathlib.Data.Fin.Tuple.Basic
 public import Mathlib.Probability.Kernel.CondDistrib
 
 /-!
@@ -172,6 +173,102 @@ theorem blockGain_invariance {Y T : Oracle → Oracle} (hy : Measurable Y)
   change τ ≤ |Real.log (blockLaw Y p m (observation Y p z) (prefixBits m z)) / Real.log 2 -
     Real.log (blockLaw Y p m (e (observation (Y ∘ T) p z)) (d (prefixBits m z))) / Real.log 2|
   rw [hobs, hd]
-  simpa only [Set.mem_setOf_eq, blockGain, add_sub_add_left_eq_sub] using hz
+  simpa only [Set.mem_ofPred_eq, blockGain, add_sub_add_left_eq_sub] using hz
+
+theorem measurable_blockGain {Y : Oracle → Oracle} (hy : Measurable Y) (p m : ℕ) :
+    Measurable (blockGain Y p m) := by
+  have hm : Measurable (fun a : Word m × (Word p × Oracle) => blockLaw Y p m a.2 a.1) :=
+    measurable_from_prod_countable_right (blockLaw_spec hy p m).measurable
+  have h := hm.comp ((measurable_prefixBits m).prodMk (measurable_observation hy p))
+  exact measurable_const.add (h.log.div_const _)
+
+theorem blockGain_le {Y : Oracle → Oracle} (hy : Measurable Y) (p m : ℕ) (z : Oracle) :
+    blockGain Y p m z ≤ (m - p : ℕ) := by
+  have hp := blockLaw_spec hy p m
+  let x := observation Y p z
+  let j := prefixBits m z
+  have hu : blockLaw Y p m x j ≤ 1 := by
+    rw [← hp.total x]
+    exact Finset.single_le_sum (fun i _ => hp.nonneg x i) (Finset.mem_univ j)
+  exact add_le_of_nonpos_right (div_nonpos_of_nonpos_of_nonneg
+    (Real.log_nonpos (hp.nonneg x j) hu) (Real.log_nonneg (by norm_num)))
+
+/-- A fixed extension v can occur with conditional mass at most t
+on a set of probability at most t, summing over the known prefixes. -/
+private theorem extension_bound {Y : Oracle → Oracle} (hy : Measurable Y)
+    (p q : ℕ) (v : Word q) {t : ℝ} (ht : 0 ≤ t) :
+    fairCoin.real {z | prefixBits (p + q) z = Fin.append (prefixBits p z) v ∧
+      blockLaw Y p (p + q) (observation Y p z) (prefixBits (p + q) z) ≤ t} ≤ t := by
+  let A := observation Y p
+  let V := prefixBits (p + q)
+  let P := blockLaw Y p (p + q)
+  have hp : Law fairCoin A V P := blockLaw_spec hy p (p + q)
+  let S := fun u : Word p => {x : Word p × Oracle | x.1 = u ∧ P x (Fin.append u v) ≤ t}
+  let B := fun u : Word p => A ⁻¹' (S u) ∩ {z | V z = Fin.append u v}
+  have bound (u : Word p) :
+      fairCoin.real (B u) ≤ fairCoin.real (prefixBits p ⁻¹' {u}) * t := by
+    have hs : MeasurableSet (S u) :=
+      (measurableSet_eq_fun measurable_fst measurable_const).inter
+        (measurableSet_le (hp.measurable _) measurable_const)
+    have hsub : A ⁻¹' (S u) ⊆ prefixBits p ⁻¹' {u} := fun _ hx => hx.1
+    unfold B
+    rw [← hp.conditional _ _ hs]
+    calc
+      _ ≤ ∫ _ in A ⁻¹' (S u), t ∂fairCoin :=
+        setIntegral_mono_on (hp.integrable _).integrableOn (integrable_const _).integrableOn
+          (hp.observation hs) (fun _ hx => hx.2)
+      _ ≤ _ := by
+        rw [setIntegral_const, smul_eq_mul]
+        exact mul_le_mul_of_nonneg_right (measureReal_mono hsub) ht
+  have hsub : {z | V z = Fin.append (prefixBits p z) v ∧ P (A z) (V z) ≤ t} ⊆ ⋃ u, B u := by
+    rintro z ⟨h, hz⟩
+    rw [h] at hz
+    exact Set.mem_iUnion.mpr ⟨prefixBits p z, ⟨rfl, hz⟩, h⟩
+  refine (measureReal_mono hsub).trans ((measureReal_iUnion_fintype_le B).trans ?_)
+  refine (Finset.sum_le_sum (fun u _ => bound u)).trans ?_
+  rw [← Finset.sum_mul, sum_measureReal_preimage_singleton Finset.univ
+    (fun u _ => measurable_prefixBits p (measurableSet_singleton u))]
+  simp
+
+/-- Only the q unknown coordinates contribute to the cardinality factor. -/
+theorem blockMass_small {Y : Oracle → Oracle} (hy : Measurable Y)
+    (p q : ℕ) {t : ℝ} (ht : 0 ≤ t) :
+    fairCoin.real {z | blockLaw Y p (p + q) (observation Y p z) (prefixBits (p + q) z) ≤ t}
+      ≤ 2 ^ q * t := by
+  let B := fun v : Word q => {z | prefixBits (p + q) z = Fin.append (prefixBits p z) v ∧
+    blockLaw Y p (p + q) (observation Y p z) (prefixBits (p + q) z) ≤ t}
+  have hsub : {z | blockLaw Y p (p + q) (observation Y p z) (prefixBits (p + q) z) ≤ t}
+      ⊆ ⋃ v, B v := by
+    intro z hz
+    refine Set.mem_iUnion.mpr ⟨fun i => prefixBits (p + q) z (Fin.natAdd p i), ?_, hz⟩
+    exact (Fin.append_castAdd_natAdd (m := p) (n := q) (f := prefixBits (p + q) z)).symm
+  refine (measureReal_mono hsub).trans ((measureReal_iUnion_fintype_le B).trans ?_)
+  refine (Finset.sum_le_sum (fun v _ => extension_bound hy p q v ht)).trans ?_
+  simp [Word, Fintype.card_fun]
+
+/-- The lower tail estimate used to locate a concentration centre. -/
+theorem blockGain_lower_tail {Y : Oracle → Oracle} (hy : Measurable Y)
+    (p q : ℕ) (t : ℝ) :
+    fairCoin.real {z | blockGain Y p (p + q) z ≤ -t} ≤ Real.exp (-t * Real.log 2) := by
+  let a := Real.exp (-t * Real.log 2) / 2 ^ q
+  have ha : 0 < a := by unfold a; positivity
+  have h := blockMass_small hy p q ha.le
+  have he : (2 : ℝ) ^ q * a = Real.exp (-t * Real.log 2) := by
+    unfold a
+    field_simp
+  rw [he] at h
+  refine le_trans (measureReal_mono ?_) h
+  intro z hz
+  let b := blockLaw Y p (p + q) (observation Y p z) (prefixBits (p + q) z)
+  change b ≤ a
+  by_cases hb : 0 < b
+  · change (↑(p + q - p : ℕ) : ℝ) + Real.log b / Real.log 2 ≤ -t at hz
+    rw [Nat.add_sub_cancel_left, ← le_sub_iff_add_le', div_le_iff₀ (Real.log_pos (by norm_num))] at hz
+    unfold a
+    rw [le_div_iff₀ (by positivity : (0 : ℝ) < 2 ^ q),
+      ← Real.log_le_log_iff (by positivity) (Real.exp_pos _),
+      Real.log_mul hb.ne' (by positivity), Real.log_pow, Real.log_exp]
+    linarith
+  · exact (le_of_not_gt hb).trans ha.le
 
 end Martin.RandomSlice
