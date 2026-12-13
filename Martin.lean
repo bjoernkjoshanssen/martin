@@ -19,6 +19,7 @@ public import Martin.Concentration
 public import Martin.Projection
 public import Martin.Expansion
 public import Martin.ExpansionSearch
+public import Martin.ExpansionAction
 public import Martin.MeasurableCountableToOne
 public import Martin.MeasurableBinaryDeterminacy
 
