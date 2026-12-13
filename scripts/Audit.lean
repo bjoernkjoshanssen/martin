@@ -140,3 +140,4 @@ import Martin
 #print axioms Martin.RandomSlice.Escape.mass_escape
 #print axioms Martin.RandomSlice.Escape.coeff_escape
 #print axioms Martin.RandomSlice.Chain.factor
+#print axioms Martin.RandomSlice.Chain.flat_extension

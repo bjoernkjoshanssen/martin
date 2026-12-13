@@ -1,6 +1,7 @@
 module
 
 public import Martin.Escape
+public import Martin.Projection
 
 /-!
 # Factoring conditional prefix probabilities
@@ -51,11 +52,9 @@ theorem factor (hy : Measurable Y) (hr : r ≤ m) (hm : m ≤ n) :
   let B := observation Y m
   let U := prefixBits m
   let V := prefixBits n
-  let a := MeasurableSpace.comap A inferInstance
-  let b := MeasurableSpace.comap B inferInstance
   have ma : Measurable A := measurable_observation hy r
   have mb : Measurable B := measurable_observation hy m
-  have hab : a ≤ b := by
+  have hab : MeasurableSpace.comap A inferInstance ≤ MeasurableSpace.comap B inferInstance := by
     rintro _ ⟨s, hs, rfl⟩
     let g := fun x : Word m × Oracle => (cut hr x.1, x.2)
     have mg : Measurable g := ((measurable_of_finite (cut hr)).comp measurable_fst).prodMk
@@ -69,7 +68,7 @@ theorem factor (hy : Measurable Y) (hr : r ≤ m) (hm : m ≤ n) :
       ((blockLaw_spec hy m n).measurable w).comp
         (measurable_const.prodMk (measurable_snd.comp measurable_fst))
     have h := mq.indicator (measurable_snd (measurableSet_singleton u))
-    simpa only [F, Set.indicator, Set.mem_preimage] using h
+    convert h using 1 <;> funext x <;> simp [F, Set.indicator]
   have he : (fun z => F (A z, U z)) =ᵐ[fairCoin] fun z => blockLaw Y m n (B z) w := by
     filter_upwards [compatible hy hm w] with z hz
     by_cases h : prefixBits m z = u
@@ -89,5 +88,138 @@ theorem factor (hy : Measurable Y) (hr : r ≤ m) (hm : m ≤ n) :
       ∂condDistrib U A fairCoin (A z) at hz
   rw [integral_indicator_const _ (measurableSet_singleton u), smul_eq_mul] at hz
   exact hz
+
+
+open Blocks
+
+def split (m n : ℕ) : Word (m + n) ≃ Word m × Word n where
+  toFun w := (fun i => w (Fin.castAdd n i), fun i => w (Fin.natAdd m i))
+  invFun x := Fin.append x.1 x.2
+  left_inv _ := Fin.append_castAdd_natAdd
+  right_inv x := by ext <;> simp
+
+/-- Fair extension of a distribution by a fresh independent suffix. -/
+noncomputable def liftLaw (n : ℕ) (P : Word m → ℝ) (w : Word (m + n)) :=
+  P (split m n w).1 / 2 ^ n
+
+theorem lift_total (n : ℕ) {P : Word m → ℝ} (hp : ∑ i, P i = 1) :
+    ∑ w, liftLaw n P w = 1 := by
+  have h := Equiv.sum_comp (split m n) (fun x => P x.1 / (2 : ℝ) ^ n)
+  unfold liftLaw
+  rw [h, Fintype.sum_prod_type]
+  have he (i) : (∑ _j : Word n, P i / 2 ^ n) = P i := by
+    simp [Word]
+    <;> field_simp
+  simp only [he, hp]
+
+noncomputable def distSq {I : Type} [Fintype I] (P Q : I → ℝ) :=
+  ∑ i, (Real.sqrt (P i) - Real.sqrt (Q i)) ^ 2
+
+private theorem root_le {x y : ℝ} (hx : 0 ≤ x) (hy : 0 ≤ y) :
+    (Real.sqrt x - Real.sqrt y) ^ 2 ≤ |x - y| := by
+  rcases le_total x y with h | h
+  · rw [abs_of_nonpos (sub_nonpos.mpr h)]
+    nlinarith [Real.sq_sqrt hx, Real.sq_sqrt hy,
+      mul_nonneg (Real.sqrt_nonneg x) (sub_nonneg.mpr (Real.sqrt_le_sqrt h))]
+  · rw [abs_of_nonneg (sub_nonneg.mpr h)]
+    nlinarith [Real.sq_sqrt hx, Real.sq_sqrt hy,
+      mul_nonneg (Real.sqrt_nonneg y) (sub_nonneg.mpr (Real.sqrt_le_sqrt h))]
+
+private theorem dist_bound {I : Type} [Fintype I] {P Q : I → ℝ}
+    (np : ∀ i, 0 ≤ P i) (nq : ∀ i, 0 ≤ Q i)
+    (hp : ∑ i, P i = 1) (hq : ∑ i, Q i = 1) {η : ℝ} (he : 0 < η) :
+    distSq P Q ≤ 2 * η + 2 * (∑ i, if (1 + η) * Q i < P i then P i else 0) := by
+  have h (i) : (Real.sqrt (P i) - Real.sqrt (Q i)) ^ 2 ≤
+      Q i - P i + 2 * η * Q i + 2 * (if (1 + η) * Q i < P i then P i else 0) := by
+    apply le_trans (root_le (np i) (nq i))
+    have ht := mul_nonneg he.le (nq i)
+    split <;> rw [abs_le] <;> constructor <;> linarith [np i, nq i]
+  refine le_trans (Finset.sum_le_sum (s := Finset.univ) (fun i _ => h i)) ?_
+  rw [Finset.sum_add_distrib, Finset.sum_add_distrib, Finset.sum_sub_distrib,
+    ← Finset.mul_sum, ← Finset.mul_sum, hp, hq]
+  simp
+
+/-- If the next p bits seldom have large gain, every earlier
+observation gives nearly the same square-root vector at p and 2p
+after uniform extension. -/
+theorem extension_bound (hy : Measurable Y) (hr : r ≤ m) {η : ℝ} (he : 0 < η)
+    (h : fairCoin.real {z | (1 + η) / 2 ^ m < actual Y m z} < η) :
+    (∫ z, distSq (blockLaw Y r (m + m) (observation Y r z))
+      (liftLaw m (blockLaw Y r m (observation Y r z))) ∂fairCoin) < 4 * η := by
+  let A := observation Y r
+  let P := blockLaw Y r (m + m)
+  let Q := fun x => liftLaw m (blockLaw Y r m x)
+  let D := fun i => {x | (1 + η) * Q x i < P x i}
+  have hp := blockLaw_spec hy r (m + m)
+  have hq := blockLaw_spec hy r m
+  have md (i) : MeasurableSet (D i) := measurableSet_lt
+    (measurable_const.mul ((hq.measurable (split m m i).1).div_const _)) (hp.measurable i)
+  obtain ⟨hi, ht⟩ := Escape.test_mean hp D md
+  let F := fun z => ∑ i, (D i).indicator (fun _ => P (A z) i) (A z)
+  let E := {z | A z ∈ D (prefixBits (m + m) z)}
+  have hE : fairCoin.real E < η := by
+    let B := {z | (1 + η) / 2 ^ m < actual Y m z}
+    have heq : E ∩ B =ᵐ[fairCoin] E := by
+      filter_upwards [factor hy hr (Nat.le_add_right m m)] with z hz
+      refine ⟨fun h' => h'.1, fun h' => ⟨h', ?_⟩⟩
+      change (1 + η) * Q (A z) (prefixBits (m + m) z) < P (A z) (prefixBits (m + m) z) at h'
+      unfold P A at h'
+      rw [hz] at h'
+      change (1 + η) * (blockLaw Y r m (A z) (prefixBits m z) / 2 ^ m) <
+        blockLaw Y r m (A z) (prefixBits m z) * actual Y m z at h'
+      change (1 + η) / 2 ^ m < actual Y m z
+      by_contra! hn
+      exact h'.not_ge ((mul_le_mul_of_nonneg_left hn (hq.nonneg (A z) (prefixBits m z))).trans_eq
+        (by ring))
+    exact (measureReal_congr heq).symm.trans_lt ((measureReal_mono Set.inter_subset_right).trans_lt h)
+  have hf : Integrable F fairCoin := hi
+  have hF : (∫ z, F z ∂fairCoin) < η := ht.trans_lt hE
+  refine lt_of_le_of_lt (integral_mono_of_nonneg
+    (Filter.Eventually.of_forall fun z => Finset.sum_nonneg fun i _ => sq_nonneg _)
+    ((integrable_const (2 * η)).add (hf.const_mul 2)) ?_) ?_
+  · filter_upwards with z
+    change distSq (P (A z)) (Q (A z)) ≤ 2 * η + 2 * F z
+    have nq (i) : 0 ≤ Q (A z) i := div_nonneg (hq.nonneg _ _) (by positivity)
+    simpa only [F, D, Set.indicator, Set.mem_ofPred_eq] using
+      dist_bound (hp.nonneg (A z)) nq (hp.total _) (lift_total m (hq.total _)) he
+  · change (∫ z, 2 * η + 2 * F z ∂fairCoin) < 4 * η
+    rw [integral_add (integrable_const _) (hf.const_mul 2), integral_const_mul, integral_const]
+    simp only [probReal_univ, one_smul]
+    linarith
+
+/-- The upper endpoint of a dyadic block can be doubled at vanishing
+cost in the zero-gain regime, uniformly over the lower endpoint. -/
+theorem flat_extension (hy : Measurable Y) {d : ℕ → ℝ} (ho : Ordinary Y d)
+    (hd : Filter.Tendsto d Filter.atTop (nhds 0)) {ε : ℝ} (he : 0 < ε) :
+    ∃ N, ∀ j ≥ N, ∀ r ≤ (2 : ℕ) ^ j,
+      let p := (2 : ℕ) ^ j
+      (∫ z, distSq (blockLaw Y r (p + p) (observation Y r z))
+        (liftLaw p (blockLaw Y r p (observation Y r z))) ∂fairCoin) < ε := by
+  let η := ε / 4
+  have hη : 0 < η := by unfold η; positivity
+  let δ := Real.log (1 + η) / Real.log 2 / 2
+  have h₂ : 0 < Real.log 2 := Real.log_pos (by norm_num)
+  have hδ : 0 < δ := half_pos (div_pos (Real.log_pos (by linarith)) h₂)
+  obtain ⟨n, hn⟩ := ho η δ hη hδ
+  obtain ⟨k, hk⟩ := Metric.tendsto_atTop.mp hd δ hδ
+  refine ⟨max n k, fun j hj r hr => ?_⟩
+  have hj' := hk j (le_of_max_le_right hj)
+  rw [Real.dist_eq, sub_zero] at hj'
+  have hlow : d j < δ := (le_abs_self _).trans_lt hj'
+  refine lt_of_lt_of_eq (extension_bound hy hr hη ?_) (by unfold η; ring)
+  refine lt_of_le_of_lt (measureReal_mono ?_) (hn j (le_of_max_le_left hj))
+  intro z hz
+  let v := actual Y (2 ^ j) z
+  change (1 + η) / (2 : ℝ) ^ ((2 : ℕ) ^ j) < v at hz
+  have h := Real.log_lt_log (by positivity) hz
+  rw [Real.log_div (by positivity) (by positivity), Real.log_pow, Nat.cast_pow, Nat.cast_ofNat] at h
+  change δ ≤ |bits (2 ^ j) v - d j|
+  apply le_trans _ (le_abs_self _)
+  unfold bits
+  have hl : δ + d j < Real.log (1 + η) / Real.log 2 := by unfold δ at *; linarith
+  have hd' := (lt_div_iff₀ h₂).mp hl
+  have hq : δ + d j - 2 ^ j ≤ Real.log v / Real.log 2 :=
+    (le_div_iff₀ h₂).mpr (by linarith)
+  linarith
 
 end Martin.RandomSlice.Chain
