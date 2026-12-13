@@ -192,13 +192,7 @@ theorem pack_inj : Function.Injective (@pack p) := by
 theorem mem_alphabet {x : Letter} :
     x ∈ alphabet p ↔ x.1.length = p ∧ x.2.length = 2 * p := by
   rcases x with ⟨a, b⟩
-  have h (l : List Bool) : ∀ c ∈ l, c ∈ [false, true] := by
-    intro c _
-    cases c <;> simp
-  simp [alphabet, mem_tuples, h]
-
-theorem pack_mem (x : Block p) : pack x ∈ alphabet p := by
-  simp [mem_alphabet, pack]
+  simp [alphabet, mem_tuples]
 
 noncomputable def unpack (p : ℕ) := Function.invFun (@pack p)
 
@@ -230,7 +224,7 @@ theorem row_mem (π : Equiv.Perm (Block p)) :
       (tuples (alphabet p) (alphabet p).length) := by
   unfold row
   rw [mem_cross, mem_tuples, mem_tuples]
-  constructor <;> refine ⟨List.length_map, ?_⟩ <;> intro x hx <;>
+  constructor <;> refine ⟨List.length_map _, ?_⟩ <;> intro x hx <;>
     obtain ⟨a, _, rfl⟩ := List.mem_map.mp hx <;> exact pack_mem _
 
 theorem row_valid (π : Equiv.Perm (Block p)) : valid (alphabet p) (row π) := by
@@ -247,7 +241,7 @@ private theorem row_passes {e : ℕ} {A : List Letter} (ha : ∀ x ∈ A, x ∈ 
     unfold B
     rw [Finset.image_image]
     exact (Finset.image_congr (g := id) (fun x hx => pack_unpack
-      (ha x (List.mem_toFinset.mp hx)))).trans (Finset.image_id _)
+      (ha x (List.mem_toFinset.mp hx)))).trans Finset.image_id
   have hc : B.card = A.toFinset.card := by
     rw [← hb, Finset.card_image_of_injective _ pack_inj]
   have hi : (A.map fun x => (lookup (alphabet p) (row π).1 x).1).toFinset =
@@ -293,5 +287,108 @@ theorem select_spec {e D K : ℕ} (π : Fin D → Equiv.Perm (Block p))
     | nil => simp [h] at hm
     | cons r l => simp [List.getD_eq_getElem?_getD]
   exact ⟨(List.mem_filter.mp hs).1, of_decide_eq_true (List.mem_filter.mp hs).2⟩
+
+
+def width (u p : ℕ) := 2 ^ (p - (p / u + 1))
+
+def degree (e u : ℕ) := 9 * (2 * e * u)
+
+noncomputable def chosen (e u p : ℕ) :=
+  select e (degree e u) (alphabet p, width u p)
+
+theorem pr_chosen (e u : ℕ) : Primrec (chosen e u) := by
+  have hpow : Primrec₂ ((· ^ ·) : ℕ → ℕ → ℕ) := Primrec₂.unpaired'.mp Nat.Primrec.pow
+  exact (pr_select e (degree e u)).comp (pr_alphabet.pair
+    (hpow.comp (const 2) (nat_sub.comp Primrec.id (succ.comp (nat_div.comp Primrec.id (const u))))))
+
+theorem chosen_spec {e u : ℕ} (he : 0 < e) (hu : 0 < u) (hp : (4 * e + 2) * u ≤ p) :
+    chosen e u p ∈ candidates (alphabet p) (degree e u) ∧
+      good e (alphabet p, width u p) (chosen e u p) := by
+  have hk : p ≤ (p - (p - (p / u + 1))) * u := by
+    by_cases h : p / u + 1 ≤ p
+    · rw [Nat.sub_sub_self h, Nat.add_mul, Nat.one_mul, Nat.mul_comm (p / u)]
+      have := Nat.mod_add_div p u
+      have := Nat.mod_lt p hu
+      omega
+    · rw [Nat.sub_eq_zero_of_le (by omega : p ≤ p / u + 1), Nat.sub_zero]
+      exact Nat.le_mul_of_pos_right _ hu
+  obtain ⟨π, hexp⟩ := word_family (Y := Fin p → Bool) (Z := Fin (2 * p) → Bool)
+    he hu hp hk (by simp [Fintype.card_fun]) (by simp [Fintype.card_fun])
+  exact select_spec π hexp
+
+noncomputable def table (e u s p : ℕ) : Row := (chosen e u p).getD s ([], [])
+
+noncomputable def applyTable (e u s : ℕ) (back : Bool) (p : ℕ) (x : Letter) :=
+  if (4 * e + 2) * u ≤ p then
+    lookup (alphabet p) (if back then (table e u s p).2 else (table e u s p).1) x
+  else x
+
+theorem pr_applyTable (e u s : ℕ) (back : Bool) : Primrec₂ (applyTable e u s back) := by
+  have ht : Primrec (table e u s) :=
+    (list_getD ([], [])).comp (pr_chosen e u) (const s)
+  have h : Primrec fun p => if back then (table e u s p).2 else (table e u s p).1 := by
+    cases back
+    · exact fst.comp ht
+    · exact snd.comp ht
+  exact (Primrec.ite (nat_le.comp (const ((4 * e + 2) * u)) fst)
+    (pr_lookup (pr_alphabet.comp fst) (h.comp fst) snd) snd).to₂
+
+private theorem table_spec {e u : ℕ} (he : 0 < e) (hu : 0 < u)
+    (hp : (4 * e + 2) * u ≤ p) (s : Fin (degree e u)) :
+    table e u s p ∈ cross (tuples (alphabet p) (alphabet p).length)
+      (tuples (alphabet p) (alphabet p).length) ∧ valid (alphabet p) (table e u s p) := by
+  obtain ⟨hc, hg⟩ := chosen_spec he hu hp
+  obtain ⟨hlen, hm⟩ := mem_tuples.mp hc
+  have hs : s.val < (chosen e u p).length := by rw [hlen]; exact s.isLt
+  have ht : table e u s p ∈ chosen e u p := by
+    unfold table
+    rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hs]
+    exact List.getElem_mem hs
+  exact ⟨hm _ ht, hg.1 _ ht⟩
+
+private theorem lookup_mem {L T : List Letter} {x : Letter} (hx : x ∈ L)
+    (ht : T ∈ tuples L L.length) : lookup L T x ∈ L := by
+  have hi : index x L < L.length := by
+    have aux {X : Type} [DecidableEq X] {a : X} {l : List X} (h : a ∈ l) :
+        index a l < l.length := List.idxOf_lt_length_of_mem h
+    exact aux hx
+  obtain ⟨hlen, hm⟩ := mem_tuples.mp ht
+  have h : index x L < T.length := by omega
+  unfold lookup
+  rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem h]
+  exact hm _ (List.getElem_mem h)
+
+theorem closed {e u : ℕ} (he : 0 < e) (hu : 0 < u) (s : Fin (degree e u)) (b : Bool)
+    {x : Letter} (hx : x ∈ alphabet p) : applyTable e u s b p x ∈ alphabet p := by
+  unfold applyTable
+  split
+  · rename_i hp
+    have h := (table_spec he hu hp s).1
+    have ht := (mem_cross (a := (table e u s p).1) (b := (table e u s p).2)).mp h
+    cases b
+    · exact lookup_mem hx ht.1
+    · exact lookup_mem hx ht.2
+  · exact hx
+
+theorem undo {e u : ℕ} (he : 0 < e) (hu : 0 < u) (s : Fin (degree e u)) (b : Bool)
+    {x : Letter} (hx : x ∈ alphabet p) :
+    applyTable e u s (!b) p (applyTable e u s b p x) = x := by
+  by_cases hp : (4 * e + 2) * u ≤ p
+  · have h := (table_spec he hu hp s).2 x hx
+    cases b
+    · simpa [applyTable, hp] using h.1
+    · simpa [applyTable, hp] using h.2
+  · simp [applyTable, hp]
+
+noncomputable def perm {e u : ℕ} (he : 0 < e) (hu : 0 < u)
+    (s : Fin (degree e u)) (p : ℕ) : Equiv.Perm (Block p) where
+  toFun x := unpack p (applyTable e u s false p (pack x))
+  invFun x := unpack p (applyTable e u s true p (pack x))
+  left_inv x := by
+    rw [pack_unpack (closed he hu s false (pack_mem x)), undo he hu s false (pack_mem x),
+      unpack_pack]
+  right_inv x := by
+    rw [pack_unpack (closed he hu s true (pack_mem x)), undo he hu s true (pack_mem x),
+      unpack_pack]
 
 end Martin.RandomSlice.Expansion.Search

@@ -119,3 +119,5 @@ import Martin
 #print axioms Martin.RandomSlice.Blocks.Ordinary.asymptotic_unique
 #print axioms Martin.RandomSlice.Expansion.Search.pr_select
 #print axioms Martin.RandomSlice.Expansion.Search.select_spec
+#print axioms Martin.RandomSlice.Expansion.Search.pr_applyTable
+#print axioms Martin.RandomSlice.Expansion.Search.perm
