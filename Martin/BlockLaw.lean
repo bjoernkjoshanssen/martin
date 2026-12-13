@@ -244,7 +244,7 @@ theorem blockMass_small {Y : Oracle → Oracle} (hy : Measurable Y)
     exact (Fin.append_castAdd_natAdd (m := p) (n := q) (f := prefixBits (p + q) z)).symm
   refine (measureReal_mono hsub).trans ((measureReal_iUnion_fintype_le B).trans ?_)
   refine (Finset.sum_le_sum (fun v _ => extension_bound hy p q v ht)).trans ?_
-  simp [Word, Fintype.card_fun]
+  simp [Word]
 
 /-- The lower tail estimate used to locate a concentration centre. -/
 theorem blockGain_lower_tail {Y : Oracle → Oracle} (hy : Measurable Y)
@@ -263,12 +263,86 @@ theorem blockGain_lower_tail {Y : Oracle → Oracle} (hy : Measurable Y)
   change b ≤ a
   by_cases hb : 0 < b
   · change (↑(p + q - p : ℕ) : ℝ) + Real.log b / Real.log 2 ≤ -t at hz
-    rw [Nat.add_sub_cancel_left, ← le_sub_iff_add_le', div_le_iff₀ (Real.log_pos (by norm_num))] at hz
+    rw [Nat.add_sub_cancel_left, ← le_sub_iff_add_le',
+      div_le_iff₀ (Real.log_pos (by norm_num))] at hz
     unfold a
     rw [le_div_iff₀ (by positivity : (0 : ℝ) < 2 ^ q),
       ← Real.log_le_log_iff (by positivity) (Real.exp_pos _),
       Real.log_mul hb.ne' (by positivity), Real.log_pow, Real.log_exp]
     linarith
   · exact (le_of_not_gt hb).trans ha.le
+
+/-- Centre and clip a gain before using a spectral gap. -/
+def clip (c x : ℝ) : ℝ := max (-1) (min 1 (x - c))
+
+private theorem clip_bounds (c x y : ℝ) :
+    |clip c x - clip c y| ≤ |x - y| ∧ |clip c x - clip c y| ≤ 2 := by
+  unfold clip
+  rw [abs_le, abs_le]
+  have h₁ := le_abs_self (x - y)
+  have h₂ := neg_le_abs (x - y)
+  simp only [max_def, min_def]
+  grind
+
+/-- Clipping is uniform in the centre, which can therefore be chosen
+after the length of the block. -/
+private theorem clip_integral_le {F G : Oracle → ℝ} (hf : Measurable F) (hg : Measurable G)
+    (c τ : ℝ) :
+    (∫ z, (clip c (F z) - clip c (G z)) ^ 2 ∂fairCoin) ≤
+      τ ^ 2 + 4 * fairCoin.real {z | τ ≤ |F z - G z|} := by
+  let S := {z | τ ≤ |F z - G z|}
+  have hs : MeasurableSet S := measurableSet_le measurable_const (hf.sub hg).abs
+  let f := fun z => (clip c (F z) - clip c (G z)) ^ 2
+  have hm : Measurable f := by unfold f clip; fun_prop
+  have hb (z) : f z ≤ 4 := by
+    unfold f
+    nlinarith [abs_le.mp (clip_bounds c (F z) (G z)).2]
+  have hi : Integrable f fairCoin := by
+    apply (integrable_const (μ := fairCoin) (4 : ℝ)).mono' hm.aestronglyMeasurable
+    exact Filter.Eventually.of_forall fun z => by
+      rw [Real.norm_eq_abs, abs_of_nonneg (show 0 ≤ f z from sq_nonneg _)]
+      exact hb z
+  have hj : Integrable (S.indicator (fun _ => (4 : ℝ))) fairCoin :=
+    (integrable_const _).indicator hs
+  calc
+    _ ≤ ∫ z, τ ^ 2 + S.indicator (fun _ => (4 : ℝ)) z ∂fairCoin := by
+      apply integral_mono hi ((integrable_const _).add hj)
+      intro z
+      change f z ≤ τ ^ 2 + S.indicator (fun _ => (4 : ℝ)) z
+      by_cases hz : z ∈ S
+      · rw [Set.indicator_of_mem hz]
+        linarith [hb z, sq_nonneg τ]
+      rw [Set.indicator_of_notMem hz, add_zero]
+      have h := (clip_bounds c (F z) (G z)).1.trans (le_of_not_ge (show ¬ τ ≤ |F z - G z| from hz))
+      unfold f
+      nlinarith [abs_le.mp h]
+    _ = _ := by
+      rw [integral_add (integrable_const _) hj, integral_const, integral_indicator_const _ hs]
+      simp [S, mul_comm]
+
+/-- The squared displacement estimate for any fixed finite family of
+prefix permutations preserving the input degree over the base. -/
+theorem slice_clipped_displacement {f : Oracle → Oracle} (hf : Measurable f)
+    (hi : TuringInvariant f) (b : Oracle) {ι : Type} [Fintype ι]
+    (T : ι → Oracle → Oracle) (ht : ∀ i, MeasurePreserving (T i) fairCoin fairCoin)
+    (hr : ∀ i z, Equivalent (join b z) (join b (T i z)))
+    {ε : ℝ} (he : 0 < ε) :
+    ∃ n, ∀ p ≥ n, ∀ m i, PermutesPrefix (T i) p → PermutesPrefix (T i) m →
+      ∀ c : ℝ, let H := blockGain (fun z => f (join b z)) p m;
+        (∫ z, (clip c (H z) - clip c (H (T i z))) ^ 2 ∂fairCoin) < ε := by
+  let Y := fun z => f (join b z)
+  have hy : Measurable Y := hf.comp (measurable_join measurable_const measurable_id)
+  let τ := Real.sqrt (ε / 2)
+  have hτ : 0 < τ := Real.sqrt_pos.mpr (by positivity)
+  have hsq : τ ^ 2 = ε / 2 := Real.sq_sqrt (by positivity)
+  choose N hN using fun i => blockGain_invariance hy (ht i) (fun z => hi (hr i z))
+    (show 0 < ε / 8 by positivity) hτ
+  refine ⟨Finset.univ.sup N, ?_⟩
+  intro p hp m i h₁ h₂ c
+  have hx := hN i p ((Finset.le_sup (f := N) (Finset.mem_univ i)).trans hp) m h₁ h₂
+  have hm := measurable_blockGain hy p m
+  refine lt_of_le_of_lt (clip_integral_le hm (hm.comp (ht i).measurable) c τ) ?_
+  simp only [Function.comp_def]
+  linarith
 
 end Martin.RandomSlice
