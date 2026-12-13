@@ -45,7 +45,9 @@ theorem law_mass (ha : Measurable A) (hv : Measurable V) :
   conditional j S hs := by
     have hj := measurableSet_singleton j
     simp only [mass, measureReal_def]
-    rw [integral_toReal ((Kernel.measurable_coe (condDistrib V A μ) hj).comp ha).aemeasurable
+    have hm : Measurable (fun z => condDistrib V A μ (A z) {j}) :=
+      (Kernel.measurable_coe _ hj).comp ha
+    rw [integral_toReal hm.aemeasurable
       (Filter.Eventually.of_forall fun z => measure_lt_top (condDistrib V A μ (A z)) _),
       setLIntegral_preimage_condDistrib ha hv.aemeasurable hj hs]
     rfl
@@ -100,5 +102,76 @@ noncomputable def blockGain (Y : Oracle → Oracle) (p m : ℕ) (z : Oracle) : �
 theorem blockMass_pos {Y : Oracle → Oracle} (hy : Measurable Y) (p m : ℕ) :
     ∀ᵐ z ∂fairCoin, 0 < blockLaw Y p m (observation Y p z) (prefixBits m z) :=
   (blockLaw_spec hy p m).realized_pos
+
+/-- Pull a law back through a measure-preserving transformation and
+relabel both the observations and the outcomes. -/
+theorem Conditioning.Law.pullback {Ω X I : Type*} [MeasurableSpace Ω]
+    [MeasurableSpace X] [Fintype I] {μ : MeasureTheory.Measure Ω} [IsFiniteMeasure μ]
+    {A B : Ω → X} {V : Ω → I} {P : X → I → ℝ}
+    (hp : Law μ A V P) {T : Ω → Ω} (ht : MeasurePreserving T μ μ)
+    (e : X ≃ X) (he : Measurable e) (hi : Measurable e.symm)
+    (d : I ≃ I) (hb : Measurable B) (ha : ∀ z, e (B z) = A (T z))
+    (hv : ∀ z, d (V z) = V (T z)) :
+    Law μ B V (fun x j => P (e x) (d j)) where
+  measurable j := (hp.measurable (d j)).comp he
+  nonneg _ _ := hp.nonneg _ _
+  total x := (Equiv.sum_comp d (P (e x))).trans (hp.total _)
+  integrable j := by
+    simp_rw [ha]
+    exact ht.integrable_comp_of_integrable (hp.integrable (d j))
+  observation := hb
+  outcomes := hp.outcomes
+  conditional j S hs := by
+    let R := e.symm ⁻¹' S
+    have hr : MeasurableSet R := hi hs
+    have ha' : B ⁻¹' S = T ⁻¹' (A ⁻¹' R) := by
+      ext z
+      simp [R, ← ha z]
+    have hv' : {z | V z = j} = T ⁻¹' {z | V z = d j} := by
+      ext z
+      simp [← hv z]
+    have hm := (hp.measurable (d j)).comp hp.observation
+    have hmap := setIntegral_map (μ := μ) (g := T) (f := fun z => P (A z) (d j))
+      (hp.observation hr) hm.aestronglyMeasurable ht.measurable.aemeasurable
+    rw [ht.map_eq] at hmap
+    simp_rw [ha]
+    rw [ha', hv', ← hmap, hp.conditional (d j) R hr, ← Set.preimage_inter,
+      measureReal_def, measureReal_def, ht.measure_preimage
+        ((hp.observation hr).inter (hp.outcomes (d j))).nullMeasurableSet]
+
+/-- T acts by a permutation on the first n bits. -/
+def PermutesPrefix (T : Oracle → Oracle) (n : ℕ) : Prop :=
+  ∃ e : Word n ≃ Word n, ∀ z, e (prefixBits n z) = prefixBits n (T z)
+
+/-- Near invariance in probability of a block gain. The same cutoff
+works for every pair of prefix lengths permuted by the fixed map. -/
+theorem blockGain_invariance {Y T : Oracle → Oracle} (hy : Measurable Y)
+    (ht : MeasurePreserving T fairCoin fairCoin)
+    (hr : ∀ z, Equivalent (Y z) (Y (T z))) {ε τ : ℝ} (he : 0 < ε) (hτ : 0 < τ) :
+    ∃ n, ∀ p ≥ n, ∀ m, PermutesPrefix T p → PermutesPrefix T m →
+      fairCoin.real {z | τ ≤ |blockGain Y p m z - blockGain Y p m (T z)|} < ε := by
+  obtain ⟨n, hn⟩ := change_of_conditioning_log (μ := fairCoin) hy
+    (hy.comp ht.measurable) hr he hτ
+  refine ⟨n, ?_⟩
+  rintro p hnp m ⟨a, ha⟩ ⟨d, hd⟩
+  let e := Equiv.prodCongr a (Equiv.refl Oracle)
+  have hem : Measurable e :=
+    ((measurable_of_finite a).comp measurable_fst).prodMk measurable_snd
+  have hei : Measurable e.symm :=
+    ((measurable_of_finite a.symm).comp measurable_fst).prodMk measurable_snd
+  have hobs (z) : e (observation (Y ∘ T) p z) = observation Y p (T z) :=
+    Prod.ext (ha z) rfl
+  have hp := blockLaw_spec hy p m
+  have hq := hp.pullback ht e hem hei d (measurable_observation (hy.comp ht.measurable) p)
+    hobs hd
+  let r := fun w : Word p => fun i : Fin n => w (Fin.castLE hnp i)
+  have h := hn (prefixBits p) r (measurable_of_finite r) (fun _ => rfl)
+    (prefixBits m) _ _ hp hq
+  refine lt_of_le_of_lt (measureReal_mono ?_) h
+  intro z hz
+  change τ ≤ |Real.log (blockLaw Y p m (observation Y p z) (prefixBits m z)) / Real.log 2 -
+    Real.log (blockLaw Y p m (e (observation (Y ∘ T) p z)) (d (prefixBits m z))) / Real.log 2|
+  rw [hobs, hd]
+  simpa only [Set.mem_setOf_eq, blockGain, add_sub_add_left_eq_sub] using hz
 
 end Martin.RandomSlice
