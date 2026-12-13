@@ -150,7 +150,6 @@ theorem equiv_act (he : 0 < e) (hu : 0 < u) (a : Fin 2) (s : Fin (degree e u))
   rw [act_inverse he hu] at h
   exact ⟨h, reduces_act a s b z⟩
 
-
 open Martin.Measure MeasureTheory
 
 private def pad (n : ℕ) (w : Word n) (i : ℕ) := if h : i < n then w ⟨i, h⟩ else false
@@ -198,7 +197,7 @@ private theorem uniform (d : Word p ≃ Word p) :
   have h : d ⁻¹' {w} = {d.symm w} := by
     ext v
     change d v = w ↔ v = d.symm w
-    exact d.apply_eq_iff_eq_symm_apply
+    exact d.eq_symm_apply.symm
   rw [h]
   simp [coinMeasure, MeasureTheory.Measure.infinitePi_eq_pi]
 
@@ -237,5 +236,51 @@ theorem preserves_act (he : 0 < e) (hu : 0 < u) (a : Fin 2)
   rw [show prefixBits n ∘ act e u a s b = d ∘ prefixBits n from (funext hd).symm,
     ((uniform d).comp hm').measure_preimage hD.nullMeasurableSet,
     hm'.measure_preimage hD.nullMeasurableSet]
+
+/-- The three p-bit fields following the known prefix, grouped as p and 2p. -/
+def block (p : ℕ) (z : Oracle) : Block p :=
+  (fun i => z (p + i.val), fun i => z (2 * p + i.val))
+
+theorem pack_block (p : ℕ) (z : Oracle) : pack (block p z) = chunk p z := by
+  apply Prod.ext <;> apply List.ext_getElem
+  all_goals simp [pack, block, chunk]
+
+/-- At each stage, the new p bits are exactly the expanding projection. -/
+theorem block_act (he : 0 < e) (hu : 0 < u) (hp : stage a p)
+    (s : Fin (degree e u)) (z : Oracle) :
+    block p (act e u a s false z) = perm he hu s p (block p z) := by
+  apply pack_inj
+  rw [pack_perm, pack_block, pack_block, act_chunk he hu hp]
+
+open Conditioning
+
+noncomputable def projectedMass (Y : Oracle → Oracle) (a : Fin 2)
+    (s : Fin (degree e u)) (p : ℕ) (z : Oracle) :=
+  let V := prefixBits (p + p) ∘ act e u a s false
+  mass fairCoin (observation Y p) V (observation Y p z) (V z)
+
+/-- A single cutoff works for all the expanding projections, with the
+same centres as the original slice. The known prefix may be relabelled. -/
+theorem projected_concentration {f : Oracle → Oracle} (hf : Measurable f)
+    (hi : TuringInvariant f) (x : Oracle) {d : ℕ → ℝ}
+    (ho : Ordinary (fun z => f (join x z)) d) (he : 0 < e) (hu : 0 < u)
+    {η δ : ℝ} (hη : 0 < η) (hδ : 0 < δ) :
+    ∃ n, ∀ j ≥ n, ∀ a, stage a (2 ^ j) → ∀ s : Fin (degree e u),
+      fairCoin.real {z | δ ≤ |bits (2 ^ j)
+        (projectedMass (e := e) (u := u) (fun w => f (join x w)) a s (2 ^ j) z) - d j|} < η := by
+  let Y := fun z => f (join x z)
+  have hy : Measurable Y := hf.comp (measurable_join measurable_const measurable_id)
+  have hr (a : Fin 2) (s : Fin (degree e u)) (z : Oracle) :
+      Equivalent (Y z) (Y (act e u a s false z)) :=
+    hi ⟨join_mono (reduces_refl x) (equiv_act he hu a s false z).1,
+      join_mono (reduces_refl x) (equiv_act he hu a s false z).2⟩
+  choose N hN using fun i : Fin 2 × Fin (degree e u) =>
+    read_concentration hy (preserves_act he hu i.1 i.2 false) (hr i.1 i.2) ho hη hδ
+  refine ⟨Finset.univ.sup N, ?_⟩
+  intro j hj a ha s
+  exact hN (a, s) j ((Finset.le_sup (f := N) (Finset.mem_univ _)).trans hj)
+    (prefixBits _ ∘ act e u a s false)
+    ((measurable_prefixBits _).comp (preserves_act he hu a s false).measurable)
+    ⟨permutes he hu ha s false, Equiv.refl _, fun _ => rfl⟩
 
 end Martin.RandomSlice.Expansion.Action

@@ -125,3 +125,6 @@ import Martin
 #check Martin.RandomSlice.Expansion.Search.effective_family
 #print axioms Martin.RandomSlice.Expansion.Action.equiv_act
 #print axioms Martin.RandomSlice.Expansion.Action.preserves_act
+#print axioms Martin.RandomSlice.Expansion.Action.block_act
+#print axioms Martin.RandomSlice.Expansion.Action.projected_concentration
+#check Martin.RandomSlice.Expansion.Action.projected_concentration
