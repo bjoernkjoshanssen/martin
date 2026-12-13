@@ -175,4 +175,83 @@ theorem gain_dichotomy (d : ℕ → ℝ)
       linarith [hn j (hk.trans hj)]
   linarith
 
+namespace Conditioning
+
+variable {Ω X I : Type} [MeasurableSpace Ω] [MeasurableSpace X] [Fintype I]
+  {μ : MeasureTheory.Measure Ω} [IsProbabilityMeasure μ] {A : Ω → X} {V : Ω → I}
+  {P : X → I → ℝ}
+
+/-- Likelihood comparison against any family of acceptance sets.
+A bound on conditional mass at every observation bounds the event. -/
+theorem Law.test_bound (hp : Law μ A V P)
+    (D : I → Set X) (hm : ∀ j, MeasurableSet (D j)) {t : ℝ}
+    (ht : ∀ x, (∑ j, (D j).indicator (fun _ => P x j) x) ≤ t) :
+    μ.real {z | A z ∈ D (V z)} ≤ t := by
+  classical
+  let E := {z | A z ∈ D (V z)}
+  have he : MeasurableSet E := by
+    have heq : E = ⋃ j, {z | V z = j} ∩ A ⁻¹' D j := by ext z; simp [E]
+    rw [heq]
+    exact MeasurableSet.iUnion fun j => (hp.outcomes j).inter (hp.observation (hm j))
+  obtain ⟨hi, hz⟩ := hp.test D hm
+  let flag := E.indicator (fun _ => (1 : ℝ))
+  have hflag : Integrable flag μ := (integrable_const _).indicator he
+  have h : (∫ z, score P D (A z) (V z) + flag z ∂μ) ≤ ∫ _ : Ω, t ∂μ := by
+    apply integral_mono (hi.add hflag) (integrable_const _)
+    intro z
+    change score P D (A z) (V z) + flag z ≤ t
+    refine le_trans (le_of_eq ?_) (ht (A z))
+    have hf : flag z = ∑ j : I, if V z = j then flag z else 0 := by simp
+    rw [hf, score, ← Finset.sum_add_distrib]
+    apply Finset.sum_congr rfl
+    intro j _
+    by_cases hv : V z = j
+    · by_cases ha : A z ∈ D j
+      · have hE : z ∈ E := by change A z ∈ D (V z); rwa [hv]
+        simp [residual, hv, ha, flag, hE]
+      · have hE : z ∉ E := by change A z ∉ D (V z); rwa [hv]
+        simp [residual, hv, ha, flag, hE]
+    · by_cases ha : A z ∈ D j <;> simp [residual, hv, ha]
+  rw [integral_add hi hflag, hz, integral_const] at h
+  unfold flag at h
+  rw [integral_indicator_const _ he] at h
+  simpa [E] using h
+
+/-- Given the longer observation A, the two projections identify the
+target. The competing probabilities need only be normalized. In particular
+they may come from a coarser observation, with no independence assumption. -/
+theorem Law.product_bound {J K : Type} [Fintype J] [Fintype K]
+    (hp : Law μ A V P) (R : X → J → ℝ) (S : X → K → ℝ)
+    (mr : ∀ i, Measurable fun x => R x i) (ms : ∀ k, Measurable fun x => S x k)
+    (nr : ∀ x i, 0 ≤ R x i) (ns : ∀ x k, 0 ≤ S x k)
+    (tr : ∀ x, ∑ i, R x i = 1) (ts : ∀ x, ∑ k, S x k = 1)
+    (π : I → J × K) (C : I → Set X) (mc : ∀ j, MeasurableSet (C j))
+    (ok : ∀ z, A z ∈ C (V z)) (hinj : ∀ x, Set.InjOn π {j | x ∈ C j})
+    {t : ℝ} (ht : 0 ≤ t) :
+    μ.real {z | P (A z) (V z) ≤ t * (R (A z) (π (V z)).1 * S (A z) (π (V z)).2)} ≤ t := by
+  classical
+  let w := fun x (u : J × K) => R x u.1 * S x u.2
+  let D := fun j => C j ∩ {x | P x j ≤ t * w x (π j)}
+  have md (j) : MeasurableSet (D j) := (mc j).inter
+    (measurableSet_le (hp.measurable j) (measurable_const.mul ((mr _).mul (ms _))))
+  refine le_trans (measureReal_mono (fun z hz => show A z ∈ D (V z) from ⟨ok z, hz⟩))
+    (hp.test_bound D md ?_)
+  intro x
+  let L := Finset.univ.filter fun j => x ∈ D j
+  have inj : Set.InjOn π L := (hinj x).mono fun j hj => (Finset.mem_filter.mp hj).2.1
+  have total : (∑ u, w x u) = 1 := by
+    unfold w
+    rw [Fintype.sum_prod_type]
+    simp only [← Finset.mul_sum, ts, mul_one, tr]
+  calc
+    _ = ∑ j ∈ L, P x j := by simp [L, Finset.sum_filter, Set.indicator]
+    _ ≤ ∑ j ∈ L, t * w x (π j) := Finset.sum_le_sum fun j hj => (Finset.mem_filter.mp hj).2.2
+    _ = t * ∑ u ∈ L.image π, w x u := by rw [Finset.sum_image inj, Finset.mul_sum]
+    _ ≤ t * ∑ u, w x u := mul_le_mul_of_nonneg_left
+      (Finset.sum_le_sum_of_subset_of_nonneg (Finset.subset_univ _)
+        (fun u _ _ => mul_nonneg (nr x u.1) (ns x u.2))) ht
+    _ = t := by rw [total, mul_one]
+
+end Conditioning
+
 end Martin.RandomSlice
