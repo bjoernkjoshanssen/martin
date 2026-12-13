@@ -1,13 +1,14 @@
 module
 
 public import Martin.CountableToOne
+public import Martin.Measure.Interleave
 public import Martin.Determinacy.Cone
 
 /-!
 # The cone reduction for the random-slice dichotomy
 
-The slice theorem and the measure-preserving property of interleaving
-are explicit inputs. No measurable selection of a typical degree is needed.
+The slice theorem is an explicit input.
+No measurable selection of a typical degree is needed.
 -/
 
 @[expose] public section
@@ -53,20 +54,16 @@ theorem stable_invariant (hi : TuringInvariant f) :
 /-- If essentially constant on a slice, almost every point of that
 slice is stable under a further independent random join. -/
 theorem stable_ae (hi : TuringInvariant f)
-    (hp : MeasurePreserving (fun p : Oracle × Oracle => join p.1 p.2)
-      (fairCoin.prod fairCoin) fairCoin)
     {b a : Oracle} (ha : ∀ᵐ z ∂fairCoin, Equivalent (f (join b z)) a) :
     ∀ᵐ u ∂fairCoin, Stable f (join b u) := by
   have hpair : ∀ᵐ p ∂fairCoin.prod fairCoin,
-      Equivalent (f (join b (join p.1 p.2))) a := hp.quasiMeasurePreserving.ae ha
+      Equivalent (f (join b (join p.1 p.2))) a := fairCoin_join.quasiMeasurePreserving.ae ha
   filter_upwards [ha, MeasureTheory.Measure.ae_ae_of_ae_prod hpair] with u hu huv
   unfold Stable
   exact huv.mono fun v hv => (hi (join_assoc_equivalent b u v)).trans (hv.trans hu.symm)
 
 /-- The cone alternative from Section 9 of the random-slice draft. -/
 theorem cone_alternative (hf : Measurable f) (hi : TuringInvariant f)
-    (hp : MeasurePreserving (fun p : Oracle × Oracle => join p.1 p.2)
-      (fairCoin.prod fairCoin) fairCoin)
     (hd : Dichotomy f) :
     AboveIdentityOnCone f ∨ ContainsCone {x | Stable f x} := by
   rcases borelConeTheorem _ (measurableSet_aboveIdentity hf)
@@ -77,7 +74,7 @@ theorem cone_alternative (hf : Measurable f) (hi : TuringInvariant f)
   intro d
   let b := join c d
   rcases hd b with ⟨a, ha⟩ | habove
-  · obtain ⟨u, hu⟩ := (stable_ae hi hp ha).exists
+  · obtain ⟨u, hu⟩ := (stable_ae hi ha).exists
     exact ⟨join b u, hu, reduces_trans (reduces_join_right c d) (reduces_join_left b u)⟩
   · obtain ⟨u, hu⟩ := habove.exists
     exact False.elim (hc (reduces_trans (reduces_join_left c d) (reduces_join_left b u)) hu)
@@ -101,13 +98,11 @@ theorem constant_of_precomp (hi : TuringInvariant f) {c : Oracle}
   exact (hi he).trans (hd (reduces_trans (reduces_join_right c d) hx))
 
 theorem partOne_of_stable_case (hf : Measurable f) (hi : TuringInvariant f)
-    (hp : MeasurePreserving (fun p : Oracle × Oracle => join p.1 p.2)
-      (fairCoin.prod fairCoin) fairCoin)
     (hd : Dichotomy f)
     (hs : ∀ g : Oracle → Oracle, Measurable g → TuringInvariant g →
       (∀ b, Stable g b) → ConstantOnCone g) :
     AboveIdentityOnCone f ∨ ConstantOnCone f := by
-  rcases cone_alternative hf hi hp hd with h | ⟨c, hc⟩
+  rcases cone_alternative hf hi hd with h | ⟨c, hc⟩
   · exact Or.inl h
   · right
     exact constant_of_precomp hi (c := c) (hs (fun x => f (join c x))
