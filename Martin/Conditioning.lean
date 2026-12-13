@@ -207,24 +207,98 @@ theorem variation_le [IsFiniteMeasure μ] (hp : Law μ A V P) (hq : Law μ B V Q
     integral_sub idp idq, zp, zq, integral_const_mul, ze] at hle
   linarith
 
+/-- A multiplicative error at the realized outcome is unlikely even
+when individual atom probabilities have no uniform positive lower bound. -/
+theorem realized_le [IsFiniteMeasure μ] (hp : Law μ A V P) (hq : Law μ B V Q)
+    {g : X → Y} (hg : Measurable g) {U : Set Ω} (hu : MeasurableSet U)
+    (hc : ∀ z, z ∉ U → g (A z) = B z) {δ : ℝ} (hd : 0 < δ) :
+    δ * μ.real {z | δ * P (A z) (V z) ≤ |P (A z) (V z) - Q (B z) (V z)|} ≤
+      (∫ z, ∑ j, |P (A z) j - Q (B z) j| ∂μ) + 3 * δ * μ.real U := by
+  classical
+  let D := fun j => {x | δ * P x j ≤ |P x j - Q (g x) j|}
+  have hm (j) : MeasurableSet (D j) :=
+    measurableSet_le (measurable_const.mul (hp.measurable j))
+      (((hp.measurable j).sub ((hq.measurable j).comp hg)).abs)
+  let S := {z | A z ∈ D (V z)}
+  have hs : MeasurableSet S := by
+    have he : S = ⋃ j, {z | V z = j} ∩ A ⁻¹' D j := by
+      ext z
+      simp [S]
+    rw [he]
+    exact MeasurableSet.iUnion fun j => (hp.outcomes j).inter (hp.observation (hm j))
+  have hsub : {z | δ * P (A z) (V z) ≤ |P (A z) (V z) - Q (B z) (V z)|} ⊆ S ∪ U := by
+    intro z hz
+    by_cases h : z ∈ U
+    · exact Or.inr h
+    left
+    change δ * P (A z) (V z) ≤ |P (A z) (V z) - Q (g (A z)) (V z)|
+    rwa [hc z h]
+  obtain ⟨it, zt⟩ := hp.test D hm
+  let flag := fun s : Set Ω => s.indicator (fun _ => (1 : ℝ))
+  have fi {s : Set Ω} (h : MeasurableSet s) : Integrable (flag s) μ :=
+    (integrable_const _).indicator h
+  have fe {s : Set Ω} (h : MeasurableSet s) : (∫ z, flag s z ∂μ) = μ.real s := by
+    unfold flag
+    rw [integral_indicator_const _ h]
+    simp
+  have hi : Integrable (fun z => ∑ j, |P (A z) j - Q (B z) j|) μ :=
+    integrable_finsetSum _ fun j _ => ((hp.integrable j).sub (hq.integrable j)).abs
+  have hsum : Integrable (fun z => score P D (A z) (V z) + flag S z) μ := it.add (fi hs)
+  have hb : (∫ z, δ * (score P D (A z) (V z) + flag S z) ∂μ) ≤
+      ∫ z, (∑ j, |P (A z) j - Q (B z) j|) + (2 * δ) * flag U z ∂μ := by
+    apply integral_mono (hsum.const_mul δ) (hi.add ((fi hu).const_mul (2 * δ)))
+    intro z
+    change δ * (score P D (A z) (V z) + flag S z) ≤
+      (∑ j, |P (A z) j - Q (B z) j|) + 2 * δ * flag U z
+    by_cases h : z ∈ U
+    · have h1 : flag S z ≤ 1 := by by_cases hz : z ∈ S <;> simp [flag, hz]
+      have h2 := (abs_le.mp (score_bound hp D (A z) (V z))).2
+      rw [show flag U z = 1 from Set.indicator_of_mem h _]
+      have hn : 0 ≤ ∑ j, |P (A z) j - Q (B z) j| := by positivity
+      nlinarith
+    rw [show flag U z = 0 from Set.indicator_of_notMem h _, mul_zero, add_zero]
+    have hflag : flag S z = ∑ j : I, if V z = j then flag S z else 0 := by simp
+    rw [hflag, score, ← Finset.sum_add_distrib, Finset.mul_sum]
+    apply Finset.sum_le_sum
+    intro j _
+    by_cases hx : A z ∈ D j
+    · have hj : δ * P (A z) j ≤ |P (A z) j - Q (g (A z)) j| := hx
+      rw [hc z h] at hj
+      by_cases hv : V z = j
+      · have hz : z ∈ S := by change A z ∈ D (V z); rwa [hv]
+        simpa [residual, hx, hv, flag, hz] using hj
+      · simpa [residual, hx, hv] using hj
+    · by_cases hv : V z = j
+      · have hz : z ∉ S := by change A z ∉ D (V z); rwa [hv]
+        simp [residual, hx, hv, flag, hz]
+      · simp [residual, hx, hv]
+  rw [integral_const_mul, integral_add it (fi hs), zt, fe hs,
+    integral_add hi ((fi hu).const_mul (2 * δ)), integral_const_mul, fe hu] at hb
+  have hm' := (measureReal_mono (μ := μ) hsub).trans (measureReal_union_le _ _)
+  linarith [mul_le_mul_of_nonneg_left hm' hd.le]
+
 end Conditioning
 
-/-- Lemma 3, expected total variation. The prefix length is chosen before
-the extra observation W, the alphabet I, the target V and the two laws. -/
+/-- Lemma 3, expected total variation and realized relative error. The prefix
+length is chosen before the extra observation W, the alphabet I, the target V and the two laws. -/
 theorem change_of_conditioning {μ : MeasureTheory.Measure Oracle} [IsFiniteMeasure μ]
     {Y Z : Oracle → Oracle} (hy : Measurable Y) (hz : Measurable Z)
-    (hr : ∀ x, Equivalent (Y x) (Z x)) {ε : ℝ} (he : 0 < ε) :
+    (hr : ∀ x, Equivalent (Y x) (Z x)) {ε δ : ℝ} (he : 0 < ε) (hd : 0 < δ) :
     ∃ n : ℕ, ∀ {W I : Type} [MeasurableSpace W] [Fintype I]
       (w : Oracle → W) (r : W → Fin n → Bool), Measurable r →
       (∀ x, r (w x) = prefixBits n x) →
       ∀ (V : Oracle → I) (P Q : W × Oracle → I → ℝ),
       Conditioning.Law μ (fun x => (w x, Y x)) V P →
       Conditioning.Law μ (fun x => (w x, Z x)) V Q →
-      (∫ x, ∑ j, |P (w x, Y x) j - Q (w x, Z x) j| ∂μ) / 2 < ε := by
+      (∫ x, ∑ j, |P (w x, Y x) j - Q (w x, Z x) j| ∂μ) / 2 < ε ∧
+      μ.real {x | δ * P (w x, Y x) (V x) ≤
+        |P (w x, Y x) (V x) - Q (w x, Z x) (V x)|} < ε := by
+  let η := min (ε / 3) (δ * ε / (6 + 3 * δ))
+  have heta : 0 < η := by unfold η; positivity
   obtain ⟨a, g, hg, eg⟩ := predict_output (μ := μ) hy hz (fun x => (hr x).2)
-    (show 0 < ε / 6 by positivity)
+    (half_pos heta)
   obtain ⟨b, h, hh, eh⟩ := predict_output (μ := μ) hz hy (fun x => (hr x).1)
-    (show 0 < ε / 6 by positivity)
+    (half_pos heta)
   let S := {x | g (prefixBits a x, Y x) ≠ Z x}
   let T := {x | h (prefixBits b x, Z x) ≠ Y x}
   have hs : MeasurableSet S :=
@@ -241,8 +315,10 @@ theorem change_of_conditioning {μ : MeasureTheory.Measure Oracle} [IsFiniteMeas
     measurable_fst.prodMk (hg.comp ((ma.comp measurable_fst).prodMk measurable_snd))
   have gb : Measurable (fun p : W × Oracle => (p.1, h (rb p.1, p.2))) :=
     measurable_fst.prodMk (hh.comp ((mb.comp measurable_fst).prodMk measurable_snd))
-  refine lt_of_le_of_lt (Conditioning.variation_le hp hq ga gb (hs.union ht) ?_) ?_
-  · intro x hx
+  have hc : ∀ x, x ∉ S ∪ T →
+      (w x, g (ra (w x), Y x)) = (w x, Z x) ∧
+      (w x, h (rb (w x), Z x)) = (w x, Y x) := by
+    intro x hx
     have ha : ra (w x) = prefixBits a x := by unfold ra; rw [hw]; rfl
     have hb : rb (w x) = prefixBits b x := by unfold rb; rw [hw]; rfl
     have hxg : g (prefixBits a x, Y x) = Z x := by
@@ -252,9 +328,17 @@ theorem change_of_conditioning {μ : MeasureTheory.Measure Oracle} [IsFiniteMeas
       by_contra hn
       exact hx (Or.inr hn)
     simp [ha, hb, hxg, hxh]
-  · have hst := measureReal_union_le (μ := μ) S T
-    change μ.real S < ε / 6 at eg
-    change μ.real T < ε / 6 at eh
+  have hst := measureReal_union_le (μ := μ) S T
+  change μ.real S < η / 2 at eg
+  change μ.real T < η / 2 at eh
+  have hu : μ.real (S ∪ T) < η := by linarith
+  have hv := Conditioning.variation_le hp hq ga gb (hs.union ht) hc
+  constructor
+  · linarith [hu.trans_le (min_le_left _ _)]
+  · have hreal := Conditioning.realized_le hp hq ga (hs.union ht) (fun x hx => (hc x hx).1) hd
+    have hu' := (lt_div_iff₀ (show 0 < 6 + 3 * δ by positivity)).mp
+      (hu.trans_le (min_le_right _ _))
+    apply lt_of_mul_lt_mul_left _ hd.le
     linarith
 
 end Martin.RandomSlice
