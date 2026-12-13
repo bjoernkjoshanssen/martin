@@ -150,13 +150,16 @@ theorem copies_le (φ : Coeff) : (∑ S ∈ φ.support, copies φ S) ≤ energy 
   classical
   let A := φ.support.filter fun S => 3 ≤ first S
   let f := fun p : Support × Bool => child p.1 p.2
-  have hinj : Set.InjOn f (↑(A.product (Finset.univ : Finset Bool))) := by
+  let pairs : Finset (Support × Bool) := A ×ˢ Finset.univ
+  have hinj : Set.InjOn f pairs := by
     rintro ⟨S, b⟩ hS ⟨T, c⟩ hT he
     have hs := (Finset.mem_filter.mp (Finset.mem_product.mp hS).1).2
     have ht := (Finset.mem_filter.mp (Finset.mem_product.mp hT).1).2
     exact Prod.ext (child_unique hs ht he).1 (child_unique hs ht he).2
-  have h := partial_energy φ ((A ×ˢ Finset.univ).image f)
-  rw [Finset.sum_image hinj, Finset.sum_product] at h
+  have h := partial_energy φ (pairs.image f)
+  rw [Finset.sum_image hinj] at h
+  unfold pairs at h
+  rw [Finset.sum_product] at h
   simpa only [copies, ← Finset.sum_filter, A, f] using h
 
 noncomputable def diff (s : Move) (φ : Coeff) := φ - φ.embDomain (act s)
@@ -271,7 +274,7 @@ theorem expansion_edge (i : Fin 3) (φ : Coeff) (z : Oracle) :
   rw [← Finset.sum_sub_distrib, Finsupp.support_filter, Finset.mul_sum, Finset.sum_filter]
   apply Finset.sum_congr rfl
   intro S _
-  rw [walsh_flip, Finsupp.filter_apply]
+  simp only [walsh_flip, Finsupp.filter_apply]
   split <;> ring
 
 /-- Every centred Walsh polynomial has a uniform gap for seven explicit maps. -/
@@ -295,5 +298,51 @@ theorem polynomial_gap (φ : Coeff) :
   have h : (∫ z, expansion φ z ^ 2 ∂fairCoin) = energy φ := integral_expansion_sq _
   rw [h]
   linarith [energy_gap φ]
+
+/-- The same bound for every finite-coordinate observable. -/
+theorem cylinder_gap (J : Finset ℕ) (g : (J → Bool) → ℝ)
+    (hmean : (∫ z, g (J.restrict z) ∂fairCoin) = 0) :
+    (∫ z, g (J.restrict z) ^ 2 ∂fairCoin) ≤
+      6 * (∑ s : Move, ∫ z, (g (J.restrict z) - g (J.restrict (shear s z))) ^ 2 ∂fairCoin) +
+      3 / 4 * ∑ i : Fin 3, ∫ z, (g (J.restrict z) - g (J.restrict (flip i z))) ^ 2 ∂fairCoin := by
+  obtain ⟨φ, hφ⟩ := exists_expansion_of_cylinder_mean_zero J g hmean
+  simpa only [hφ] using polynomial_gap φ
+
+open Martin.Measure
+
+private theorem prefix_of_involution (T : Oracle → Oracle) (ht : Function.Involutive T)
+    (n : ℕ) (hc : ∀ x y, prefixBits n x = prefixBits n y →
+      prefixBits n (T x) = prefixBits n (T y)) : PermutesPrefix T n := by
+  let pad := fun w : Word n => fun j : ℕ => if h : j < n then w ⟨j, h⟩ else false
+  let f := fun w => prefixBits n (T (pad w))
+  have hpad (w : Word n) : prefixBits n (pad w) = w := by
+    funext j
+    simp [prefixBits, pad]
+  have hf (z : Oracle) : f (prefixBits n z) = prefixBits n (T z) :=
+    hc _ _ (hpad _)
+  have hinv : Function.Involutive f := by
+    intro w
+    change f (prefixBits n (T (pad w))) = w
+    rw [hf, ht (pad w), hpad]
+  exact ⟨⟨f, f, hinv, hinv⟩, hf⟩
+
+theorem shear_prefix (s : Move) (n : ℕ) : PermutesPrefix (shear s) n := by
+  apply prefix_of_involution _ (shear_involutive s)
+  intro x y h
+  funext i
+  have he (j : ℕ) (hj : j < n) : x j = y j := congrFun h ⟨j, hj⟩
+  simp only [prefixBits, shear, he i i.isLt, he (i.val - lag s.2) (by omega)]
+
+theorem flip_involutive (i : Fin 3) : Function.Involutive (flip i) := by
+  intro z
+  funext j
+  by_cases h : j = i.val <;> simp [flip, h]
+
+theorem flip_prefix (i : Fin 3) (n : ℕ) : PermutesPrefix (flip i) n := by
+  apply prefix_of_involution _ (flip_involutive i)
+  intro x y h
+  funext j
+  have he : x j = y j := congrFun h j
+  simp only [prefixBits, flip, he]
 
 end Martin.RandomSlice.BinaryGap
