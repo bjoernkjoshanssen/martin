@@ -90,7 +90,8 @@ private theorem child_guesses {Y : Oracle → Oracle} (hy : Measurable Y)
     fun z => unaryTagged_equivalent _ _ _, ?_, G, mG, U ∪ Dense.code ⁻¹' V,
     mu.union (Dense.preserves.measurable mv), ?_, ?_⟩
   · intro z
-    exact (unaryTagged_zero _ _ _).trans (Dense.code_zero z)
+    change Dense.code z 0 = z (0, 0)
+    exact Dense.code_zero z
   · have hv : μ.real (Dense.code ⁻¹' V) < 1 / 128 := by
       rw [measureReal_def, Dense.preserves.measure_preimage mv.nullMeasurableSet]
       exact hg
