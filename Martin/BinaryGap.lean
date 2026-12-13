@@ -150,7 +150,7 @@ theorem copies_le (φ : Coeff) : (∑ S ∈ φ.support, copies φ S) ≤ energy 
   classical
   let A := φ.support.filter fun S => 3 ≤ first S
   let f := fun p : Support × Bool => child p.1 p.2
-  have hinj : Set.InjOn f (↑(A ×ˢ Finset.univ)) := by
+  have hinj : Set.InjOn f (↑(A.product (Finset.univ : Finset Bool))) := by
     rintro ⟨S, b⟩ hS ⟨T, c⟩ hT he
     have hs := (Finset.mem_filter.mp (Finset.mem_product.mp hS).1).2
     have ht := (Finset.mem_filter.mp (Finset.mem_product.mp hT).1).2
@@ -193,7 +193,7 @@ private theorem local_bound (φ : Coeff) (S : Support) :
   · rename_i hn
     let i : Fin 3 := ⟨first S, by omega⟩
     have hi : edge i φ S = φ S := by
-      simp [edge, Finsupp.filter_apply, i, first_mem]
+      simp [edge, i, first_mem]
     have h := Finset.single_le_sum (f := fun j : Fin 3 => edge j φ S ^ 2)
       (fun _ _ => sq_nonneg _) (Finset.mem_univ i)
     rw [hi] at h
@@ -211,5 +211,89 @@ theorem energy_gap (φ : Coeff) :
     ← Finset.mul_sum, ← Finset.mul_sum, ← Finset.mul_sum] at h
   change 6 * energy φ ≤ _ at h
   linarith [copies_le φ, bound (fun s => diff s φ), bound (fun i => edge i φ)]
+
+private theorem walsh_xor (S T : Finset ℕ) (z : Oracle) :
+    walsh (S ∆ T) z = walsh S z * walsh T z := by
+  have aux (A : Finset ℕ) (h : A ⊆ S ∪ T) :
+      walsh A z = ∏ i ∈ S ∪ T, if i ∈ A then sign (z i) else 1 := by
+    rw [Finset.prod_ite_mem, Finset.inter_eq_right.mpr h]
+    rfl
+  rw [aux (S ∆ T) (by intro i hi; simp only [Finset.mem_symmDiff] at hi;
+                       exact Finset.mem_union.mpr (by tauto)),
+      aux S Finset.subset_union_left, aux T Finset.subset_union_right, ← Finset.prod_mul_distrib]
+  apply Finset.prod_congr rfl
+  intro i _
+  by_cases hs : i ∈ S <;> by_cases ht : i ∈ T <;>
+    simp [Finset.mem_symmDiff, hs, ht, ← sq]
+
+private theorem sign_xor (a b : Bool) : sign (Bool.xor a b) = sign a * sign b := by
+  cases a <;> cases b <;> norm_num [sign]
+
+theorem walsh_shear (S : Finset ℕ) (s : Move) (z : Oracle) :
+    walsh S (shear s z) = walsh (dual s S) z := by
+  have hinj : Set.InjOn (fun i => i - lag s.2) (S.filter (active s) : Finset ℕ) := by
+    intro i hi j hj he
+    have h₁ := (Finset.mem_filter.mp hi).2.2
+    have h₂ := (Finset.mem_filter.mp hj).2.2
+    dsimp at he
+    omega
+  rw [dual, walsh_xor, extra]
+  unfold walsh
+  rw [Finset.prod_image hinj, Finset.prod_filter, ← Finset.prod_mul_distrib]
+  exact Finset.prod_congr rfl fun i _ => by
+    by_cases h : active s i <;> simp [shear, h, sign_xor]
+
+def flip (i : Fin 3) (z : Oracle) (j : ℕ) := if j = i.val then !z j else z j
+
+theorem walsh_flip (S : Finset ℕ) (i : Fin 3) (z : Oracle) :
+    walsh S (flip i z) = if i.val ∈ S then -walsh S z else walsh S z := by
+  have h (j : ℕ) : sign (flip i z j) = sign (z j) * (if j = i.val then -1 else 1) := by
+    by_cases he : j = i.val
+    · subst j
+      cases hz : z i.val <;> simp [flip, hz]
+    · simp [flip, he]
+  unfold walsh
+  simp_rw [h]
+  rw [Finset.prod_mul_distrib]
+  simp [mul_ite]
+
+theorem expansion_diff (s : Move) (φ : Coeff) (z : Oracle) :
+    expansion (diff s φ) z = expansion φ z - expansion φ (shear s z) := by
+  unfold diff expansion
+  rw [Finsupp.sum_sub_index (by intros; ring), Finsupp.sum_embDomain]
+  simp_rw [walsh_shear]
+  rfl
+
+theorem expansion_edge (i : Fin 3) (φ : Coeff) (z : Oracle) :
+    expansion φ z - expansion φ (flip i z) = 2 * expansion (edge i φ) z := by
+  classical
+  unfold edge expansion Finsupp.sum
+  rw [← Finset.sum_sub_distrib, Finsupp.support_filter, Finset.mul_sum, Finset.sum_filter]
+  apply Finset.sum_congr rfl
+  intro S _
+  rw [walsh_flip, Finsupp.filter_apply]
+  split <;> ring
+
+/-- Every centred Walsh polynomial has a uniform gap for seven explicit maps. -/
+theorem polynomial_gap (φ : Coeff) :
+    (∫ z, expansion φ z ^ 2 ∂fairCoin) ≤
+      6 * (∑ s : Move, ∫ z, (expansion φ z - expansion φ (shear s z)) ^ 2 ∂fairCoin) +
+      3 / 4 * ∑ i : Fin 3, ∫ z, (expansion φ z - expansion φ (flip i z)) ^ 2 ∂fairCoin := by
+  have hs (s : Move) : (∫ z, (expansion φ z - expansion φ (shear s z)) ^ 2 ∂fairCoin) =
+      energy (diff s φ) := by
+    simp_rw [← expansion_diff]
+    exact integral_expansion_sq _
+  have he (i : Fin 3) : (∫ z, (expansion φ z - expansion φ (flip i z)) ^ 2 ∂fairCoin) =
+      4 * energy (edge i φ) := by
+    simp_rw [expansion_edge, mul_pow]
+    rw [integral_const_mul]
+    change (2 : ℝ) ^ 2 * (∫ z, expansion (edge i φ) z ^ 2 ∂coinMeasure ℕ) = _
+    rw [integral_expansion_sq]
+    ring
+  simp_rw [hs, he]
+  rw [← Finset.mul_sum]
+  have h : (∫ z, expansion φ z ^ 2 ∂fairCoin) = energy φ := integral_expansion_sq _
+  rw [h]
+  linarith [energy_gap φ]
 
 end Martin.RandomSlice.BinaryGap
