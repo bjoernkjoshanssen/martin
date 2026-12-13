@@ -150,4 +150,92 @@ theorem equiv_act (he : 0 < e) (hu : 0 < u) (a : Fin 2) (s : Fin (degree e u))
   rw [act_inverse he hu] at h
   exact ⟨h, reduces_act a s b z⟩
 
+
+open Martin.Measure MeasureTheory
+
+private def pad (n : ℕ) (w : Word n) (i : ℕ) := if h : i < n then w ⟨i, h⟩ else false
+
+private theorem pad_spec (n : ℕ) (w : Word n) : prefixBits n (pad n w) = w := by
+  funext i
+  simp [prefixBits, pad, i.isLt]
+
+theorem permutes (he : 0 < e) (hu : 0 < u) (hp : stage a p)
+    (s : Fin (degree e u)) (b : Bool) : PermutesPrefix (act e u a s b) p := by
+  let f := fun w => prefixBits p (act e u a s b (pad p w))
+  have hf (z : Oracle) : f (prefixBits p z) = prefixBits p (act e u a s b z) := by
+    funext i
+    have h (j : ℕ) (hj : j < p) : pad p (prefixBits p z) j = z j := by
+      simp [pad, hj, prefixBits]
+    change act e u a s b (pad p (prefixBits p z)) i = act e u a s b z i
+    by_cases hi : i.val < scale a i
+    · simp only [act, hi, ite_true, h _ i.isLt]
+    have hl : 4 * scale a i ≤ p :=
+      stage_sep (scale_spec a i).1 hp (lt_of_le_of_lt (le_of_not_gt hi) i.isLt)
+    have hc : chunk (scale a i) (pad p (prefixBits p z)) = chunk (scale a i) z := by
+      apply Prod.ext <;> dsimp only [chunk] <;> apply List.map_congr_left <;>
+        intro j hj <;> have := List.mem_range.mp hj <;> apply h <;> omega
+    simp only [act, hi, ite_false, hc]
+  have hs : Function.Surjective f := by
+    intro w
+    refine ⟨prefixBits p (act e u a s (!b) (pad p w)), ?_⟩
+    rw [hf]
+    have h := act_inverse he hu a s (!b) (pad p w)
+    rw [Bool.not_not] at h
+    rw [h, pad_spec]
+  exact ⟨Equiv.ofBijective f (Finite.surjective_iff_bijective.mp hs), hf⟩
+
+private theorem large_stage (a : Fin 2) (n : ℕ) : ∃ p > n, stage a p := by
+  obtain ⟨⟨j, hj⟩, h, _⟩ := scale_spec a n
+  exact ⟨4 * scale a n, h, j + 1, by rw [hj]; ring⟩
+
+private theorem uniform (d : Word p ≃ Word p) :
+    MeasurePreserving d (coinMeasure (Fin p)) (coinMeasure (Fin p)) := by
+  have hd := measurable_of_finite d
+  refine ⟨hd, ?_⟩
+  apply MeasureTheory.Measure.ext_of_singleton
+  intro w
+  rw [MeasureTheory.Measure.map_apply hd (measurableSet_singleton w)]
+  have h : d ⁻¹' {w} = {d.symm w} := by
+    ext v
+    change d v = w ↔ v = d.symm w
+    exact d.apply_eq_iff_eq_symm_apply
+  rw [h]
+  simp [coinMeasure, MeasureTheory.Measure.infinitePi_eq_pi]
+
+/-- Permuting prefixes at cofinally many levels suffices for the entire
+product law. Individual coordinates within a block can depend on all its bits. -/
+theorem preserves_act (he : 0 < e) (hu : 0 < u) (a : Fin 2)
+    (s : Fin (degree e u)) (b : Bool) : MeasurePreserving (act e u a s b) fairCoin fairCoin := by
+  have hm : Measurable (act e u a s b) := by
+    apply Measurable.of_eval
+    intro i
+    obtain ⟨n, hi, hn⟩ := large_stage a i
+    obtain ⟨d, hd⟩ := permutes he hu hn s b
+    have h := (measurable_of_finite (fun w => d w ⟨i, hi⟩)).comp (measurable_prefixBits n)
+    convert h using 1
+    funext z
+    exact congrFun (hd z).symm ⟨i, hi⟩
+  refine ⟨hm, ?_⟩
+  apply MeasureTheory.Measure.eq_infinitePi
+  intro J t ht
+  obtain ⟨n, hj, hn⟩ := large_stage a (J.sup id)
+  have hlt (i : J) : i.val < n := lt_of_le_of_lt (Finset.le_sup (f := id) i.property) hj
+  obtain ⟨d, hd⟩ := permutes he hu hn s b
+  have hm' : MeasurePreserving (prefixBits n) fairCoin (coinMeasure (Fin n)) :=
+    measurePreserving_reindex Fin.val Fin.val_injective
+  let D := {w : Word n | ∀ i : J, w ⟨i, hlt i⟩ ∈ t i}
+  have hD : MeasurableSet D := (Set.toFinite D).measurableSet
+  have heq : Set.pi (↑J) t = prefixBits n ⁻¹' D := by
+    ext z
+    exact ⟨fun h i => h i i.property, fun h i hi => h ⟨i, hi⟩⟩
+  have hB : MeasurableSet (Set.pi (↑J) t) :=
+    MeasurableSet.pi J.countable_toSet (fun i _ => ht i)
+  rw [MeasureTheory.Measure.map_apply hm hB,
+    ← MeasureTheory.Measure.infinitePi_pi (fun _ : ℕ => fairBit) (s := J) (t := t)
+      (fun i _ => ht i), heq]
+  change fairCoin ((prefixBits n ∘ act e u a s b) ⁻¹' D) = fairCoin (prefixBits n ⁻¹' D)
+  rw [show prefixBits n ∘ act e u a s b = d ∘ prefixBits n from (funext hd).symm,
+    ((uniform d).comp hm').measure_preimage hD.nullMeasurableSet,
+    hm'.measure_preimage hD.nullMeasurableSet]
+
 end Martin.RandomSlice.Expansion.Action

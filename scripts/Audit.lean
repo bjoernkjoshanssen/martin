@@ -124,3 +124,4 @@ import Martin
 #print axioms Martin.RandomSlice.Expansion.Search.effective_family
 #check Martin.RandomSlice.Expansion.Search.effective_family
 #print axioms Martin.RandomSlice.Expansion.Action.equiv_act
+#print axioms Martin.RandomSlice.Expansion.Action.preserves_act
