@@ -23,26 +23,30 @@ private theorem null_of_shuffle_invariant {B : Set PositionReal} (hB : Measurabl
     (hi : ∀ s z, z ∈ B → shuffleChild s z ∈ B) (hb : (coinMeasure Position).real B ≤ 1 / 2) :
     (coinMeasure Position) B = 0 := by
   have hzero : (coinMeasure Position).real B ≤ 0 := by
+    let μ := coinMeasure Position
+    change μ.real B ≤ 1 / 2 at hb
+    change μ.real B ≤ 0
     refine le_of_forall_pos_le_add fun ε hε => ?_
     obtain ⟨J, S, hS, herr⟩ := Martin.Measure.exists_cylinder_measureReal_symmDiff_lt
-      (μ := (coinMeasure Position)) hB (show 0 < min (1 / 64 : ℝ) (ε / 128) by positivity)
+      (μ := μ) hB (show 0 < min (1 / 64 : ℝ) (ε / 128) by positivity)
     let C : Set PositionReal := cylinder J S
     have hC : MeasurableSet C := hS.cylinder J
-    have hclose : (coinMeasure Position).real C ≤ (coinMeasure Position).real B + (coinMeasure Position).real (C ∆ B) := by
-      have h := (le_abs_self ((coinMeasure Position).real C - (coinMeasure Position).real B)).trans
-        (abs_measureReal_sub_le_measureReal_symmDiff (μ := (coinMeasure Position))
+    have hclose : μ.real C ≤ μ.real B + μ.real (C ∆ B) := by
+      have h := (le_abs_self (μ.real C - μ.real B)).trans
+        (abs_measureReal_sub_le_measureReal_symmDiff (μ := μ)
           hC.nullMeasurableSet hB.nullMeasurableSet)
       linarith
-    have hsmall : (coinMeasure Position).real (C ∆ B) < 1 / 64 := herr.trans_le (min_le_left _ _)
-    have he : (coinMeasure Position).real (C ∆ B) < ε / 128 := herr.trans_le (min_le_right _ _)
+    have hsmall : μ.real (C ∆ B) < 1 / 64 := herr.trans_le (min_le_left _ _)
+    have he : μ.real (C ∆ B) < ε / 128 := herr.trans_le (min_le_right _ _)
     let E := ⋃ s, shuffleChild s ⁻¹' (C ∆ B)
-    have hE : (coinMeasure Position).real E ≤ 64 * (coinMeasure Position).real (C ∆ B) := by
-      have heq (s : Fin 64) : (coinMeasure Position).real (shuffleChild s ⁻¹' (C ∆ B)) = (coinMeasure Position).real (C ∆ B) := by
+    have hE : μ.real E ≤ 64 * μ.real (C ∆ B) := by
+      have heq (s : Fin 64) : μ.real (shuffleChild s ⁻¹' (C ∆ B)) = μ.real (C ∆ B) := by
         rw [measureReal_def, (measurePreserving_shuffleChild s).measure_preimage
           (hC.symmDiff hB).nullMeasurableSet, measureReal_def]
       refine (measureReal_iUnion_fintype_le _).trans ?_
-      simp [heq]
-    let V := fun z => (Martin.Measure.childCount shuffleChild C z - 64 * (coinMeasure Position).real C) ^ 2
+      simp only [heq, Finset.sum_const, Finset.card_univ, Fintype.card_fin, nsmul_eq_mul,
+        Nat.cast_ofNat, le_refl]
+    let V := fun z => (Martin.Measure.childCount shuffleChild C z - 64 * μ.real C) ^ 2
     have hsub : B ⊆ {z | 961 ≤ V z} ∪ E := by
       intro z hz
       by_cases h : z ∈ E
@@ -53,17 +57,17 @@ private theorem null_of_shuffle_invariant {B : Set PositionReal} (hB : Measurabl
         exact h (mem_iUnion.mpr ⟨s, Or.inr ⟨hi s z hz, hn⟩⟩)
       have hc : Martin.Measure.childCount shuffleChild C z = 64 := by
         simp [Martin.Measure.childCount, hall]
-      change 961 ≤ (Martin.Measure.childCount shuffleChild C z - 64 * (coinMeasure Position).real C) ^ 2
+      change 961 ≤ (Martin.Measure.childCount shuffleChild C z - 64 * μ.real C) ^ 2
       rw [hc]
-      nlinarith [sq_nonneg (64 - 64 * (coinMeasure Position).real C - 31)]
-    have hmass := (measureReal_mono (μ := (coinMeasure Position)) hsub).trans (measureReal_union_le _ _)
-    have hmark : 961 * (coinMeasure Position).real {z | 961 ≤ V z} ≤ ∫ z, V z ∂(coinMeasure Position) :=
+      nlinarith [sq_nonneg (64 - 64 * μ.real C - 31)]
+    have hmass := (measureReal_mono (μ := μ) hsub).trans (measureReal_union_le _ _)
+    have hmark : 961 * μ.real {z | 961 ≤ V z} ≤ ∫ z, V z ∂μ :=
       mul_meas_ge_le_integral_of_nonneg
         (Filter.Eventually.of_forall fun z => sq_nonneg
-          (Martin.Measure.childCount shuffleChild C z - 64 * (coinMeasure Position).real C))
+          (Martin.Measure.childCount shuffleChild C z - 64 * μ.real C))
         (Martin.Measure.integrable_sq_centered_childCount measurable_shuffleChild hC
-          (64 * (coinMeasure Position).real C)) 961
-    have hv : (∫ z, V z ∂(coinMeasure Position)) ≤ 252 * (coinMeasure Position).real C * (1 - (coinMeasure Position).real C) :=
+          (64 * μ.real C)) 961
+    have hv : (∫ z, V z ∂μ) ≤ 252 * μ.real C * (1 - μ.real C) :=
       Martin.Measure.cylinder_childCount_variance_le supportColor positionShuffle
         (fun s T => supportShuffle_color s T) J S hS
     nlinarith [sq_nonneg ((coinMeasure Position).real C)]
@@ -100,5 +104,75 @@ theorem constant_of_atom {Y : PositionReal → Oracle} (hm : Measurable Y)
   change Equivalent (Y z) a
   rw [hz]
   exact ⟨reduces_refl a, reduces_refl a⟩
+
+/-- A Borel guess of the child oracles suffices. On successful guesses the
+targets are reducible to the observation, so a table can select programs
+on observation space even when the observation is far from injective. -/
+theorem compile_guesses (D : PositionReal → Oracle) (hD : Measurable D)
+    (hr : ∀ s z, Reduces (D (shuffleChild s z)) (D z))
+    (G : Fin 64 → Oracle → Oracle) (hg : ∀ s, Measurable (G s))
+    {U : Set PositionReal} (hu : MeasurableSet U)
+    (he : (coinMeasure Position).real U < 1 / 32)
+    (hc : ∀ z, z ∉ U → ∀ s, G s (D z) = D (shuffleChild s z)) :
+    ∃ (Q : OracleCode) (V : Set PositionReal), MeasurableSet V ∧
+      (coinMeasure Position).real V < 1 / 32 ∧
+      ∀ z, z ∉ V → ∀ (s : Fin 64) (j : ℕ),
+        OracleCode.eval (oracleFunction (D z)) Q (Nat.pair s.val j) =
+          Part.some (bit (D (shuffleChild s z) j)) := by
+  classical
+  let A := fun s => {y | Reduces (G s y) y}
+  let H := fun s => (A s).piecewise (G s) id
+  have hm : ∀ s, Measurable (H s) := fun s =>
+    (hg s).piecewise (reduces_measurable _ _ (hg s) measurable_id) measurable_id
+  have hred : ∀ s y, Reduces (H s y) y := by
+    intro s y
+    by_cases h : y ∈ A s
+    · simpa only [H, Set.piecewise, if_pos h] using (show Reduces (G s y) y from h)
+    · simp only [H, Set.piecewise, if_neg h, id_eq]
+      exact reduces_refl y
+  obtain ⟨Q, W, hw, hsmall, hQ⟩ :=
+    exists_finitePredictor (μ := (coinMeasure Position).map D) 64 id H
+      measurable_id Function.injective_id hm hred (sub_pos.mpr he)
+  refine ⟨Q, U ∪ D ⁻¹' W, hu.union (hD hw), ?_, ?_⟩
+  · rw [measureReal_def, MeasureTheory.Measure.map_apply hD hw] at hsmall
+    refine (measureReal_union_le _ _).trans_lt ?_
+    change (coinMeasure Position).real U + (coinMeasure Position (D ⁻¹' W)).toReal < _
+    linarith
+  intro z hz s j
+  have h := hc z (fun h => hz (Or.inl h)) s
+  have ha : D z ∈ A s := by
+    change Reduces (G s (D z)) (D z)
+    rw [h]
+    exact hr s z
+  have hh : H s (D z) = D (shuffleChild s z) := by
+    simpa only [H, Set.piecewise, if_pos ha] using h
+  rw [← hh]
+  exact hQ (D z) (fun h => hz (Or.inr h)) s j
+
+/-- Section 7 with an arbitrary measurable, degree-preserving tag. -/
+theorem recover_of_guesses (b : Oracle) (Y D : PositionReal → Oracle)
+    (hy : Measurable Y) (hd : Measurable D)
+    (hs : ∀ s z, Equivalent (Y (shuffleChild s z)) (Y z))
+    (hf : ∀ z, Reduces (Y (rowFlip b 0 z)) (Y z))
+    (ht : ∀ z, Equivalent (D z) (Y z)) (hzero : ∀ z, D z 0 = z (0, 0))
+    (G : Fin 64 → Oracle → Oracle) (hg : ∀ s, Measurable (G s))
+    {U : Set PositionReal} (hu : MeasurableSet U)
+    (he : (coinMeasure Position).real U < 1 / 32)
+    (hc : ∀ z, z ∉ U → ∀ s, G s (D z) = D (shuffleChild s z)) :
+    ∀ᵐ z ∂coinMeasure Position, Reduces b (Y z) := by
+  have hr : ∀ s z, Reduces (D (shuffleChild s z)) (D z) := fun s z =>
+    ((ht _).trans ((hs s z).trans (ht z).symm)).1
+  obtain ⟨Q, V, hv, hsmall, hQ⟩ := compile_guesses D hd hr G hg hu he hc
+  have hB : MeasurableSet {z | Reduces b (Y z)} :=
+    reduces_measurable _ _ measurable_const hy
+  apply (shuffle_zero_one hB (fun s z =>
+    ⟨fun h => reduces_trans h (hs s z).1, fun h => reduces_trans h (hs s z).2⟩)).resolve_left
+  have hsub : goodAll (rowFlip b) V 0 ⊆ {z | Reduces b (Y z)} := by
+    intro z hz
+    have h := decode_reduces Q (decode_goodAll Q b D V hzero hQ hz)
+    exact reduces_trans h (join_reduces (ht z).1 (reduces_trans (ht _).1 (hf z)))
+  have hpos := (seven_eighths_lt_measure_goodAll
+    (measurePreserving_rowFlip b) hv hsmall 0).trans_le (measure_mono hsub)
+  exact ne_of_gt (lt_of_le_of_lt bot_le hpos)
 
 end Martin.RandomSlice
