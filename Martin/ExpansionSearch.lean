@@ -176,7 +176,6 @@ theorem pr_select (e D : ℕ) : Primrec (select e D) := by
   exact (list_getD []).comp ((pr_good e).swap.listFilter.comp
     ((pr_candidates D).comp fst) Primrec.id) (const 0)
 
-
 /-- The variable-length representation of a word with two fields. -/
 abbrev Block (p : ℕ) := (Fin p → Bool) × (Fin (2 * p) → Bool)
 
@@ -193,6 +192,9 @@ theorem mem_alphabet {x : Letter} :
     x ∈ alphabet p ↔ x.1.length = p ∧ x.2.length = 2 * p := by
   rcases x with ⟨a, b⟩
   simp [alphabet, mem_tuples]
+
+theorem pack_mem (x : Block p) : pack x ∈ alphabet p := by
+  simp [mem_alphabet, pack]
 
 noncomputable def unpack (p : ℕ) := Function.invFun (@pack p)
 
@@ -288,7 +290,6 @@ theorem select_spec {e D K : ℕ} (π : Fin D → Equiv.Perm (Block p))
     | cons r l => simp [List.getD_eq_getElem?_getD]
   exact ⟨(List.mem_filter.mp hs).1, of_decide_eq_true (List.mem_filter.mp hs).2⟩
 
-
 def width (u p : ℕ) := 2 ^ (p - (p / u + 1))
 
 def degree (e u : ℕ) := 9 * (2 * e * u)
@@ -313,7 +314,7 @@ theorem chosen_spec {e u : ℕ} (he : 0 < e) (hu : 0 < u) (hp : (4 * e + 2) * u 
     · rw [Nat.sub_eq_zero_of_le (by omega : p ≤ p / u + 1), Nat.sub_zero]
       exact Nat.le_mul_of_pos_right _ hu
   obtain ⟨π, hexp⟩ := word_family (Y := Fin p → Bool) (Z := Fin (2 * p) → Bool)
-    he hu hp hk (by simp [Fintype.card_fun]) (by simp [Fintype.card_fun])
+    he hu hp hk (by simp) (by simp)
   exact select_spec π hexp
 
 noncomputable def table (e u s p : ℕ) : Row := (chosen e u p).getD s ([], [])
@@ -385,10 +386,80 @@ noncomputable def perm {e u : ℕ} (he : 0 < e) (hu : 0 < u)
   toFun x := unpack p (applyTable e u s false p (pack x))
   invFun x := unpack p (applyTable e u s true p (pack x))
   left_inv x := by
-    rw [pack_unpack (closed he hu s false (pack_mem x)), undo he hu s false (pack_mem x),
-      unpack_pack]
+    dsimp only
+    rw [pack_unpack (closed he hu s false (pack_mem x))]
+    exact (congrArg (unpack p) (undo he hu s false (pack_mem x))).trans (unpack_pack x)
   right_inv x := by
-    rw [pack_unpack (closed he hu s true (pack_mem x)), undo he hu s true (pack_mem x),
-      unpack_pack]
+    dsimp only
+    rw [pack_unpack (closed he hu s true (pack_mem x))]
+    exact (congrArg (unpack p) (undo he hu s true (pack_mem x))).trans (unpack_pack x)
+
+theorem pack_perm {e u : ℕ} (he : 0 < e) (hu : 0 < u)
+    (s : Fin (degree e u)) (x : Block p) :
+    pack (perm he hu s p x) = applyTable e u s false p (pack x) :=
+  pack_unpack (closed he hu s false (pack_mem x))
+
+theorem pack_symm {e u : ℕ} (he : 0 < e) (hu : 0 < u)
+    (s : Fin (degree e u)) (x : Block p) :
+    pack ((perm he hu s p).symm x) = applyTable e u s true p (pack x) :=
+  pack_unpack (closed he hu s true (pack_mem x))
+
+private theorem sample_mem (B : Finset (Block p)) :
+    (B.image pack).toList ∈ samples (alphabet p) := by
+  have h : B.image pack ⊆ (alphabet p).toFinset := by
+    intro x hx
+    obtain ⟨a, _, rfl⟩ := Finset.mem_image.mp hx
+    exact List.mem_toFinset.mpr (pack_mem a)
+  refine List.mem_flatMap.mpr ⟨(B.image pack).card, List.mem_range.mpr ?_,
+    mem_tuples.mpr ⟨Finset.length_toList _, ?_⟩⟩
+  · exact Nat.lt_succ_of_le ((Finset.card_le_card h).trans (List.toFinset_card_le _))
+  · intro x hx
+    exact List.mem_toFinset.mp (h (Finset.mem_toList.mp hx))
+
+/-- The selected family works simultaneously for all small sets at every
+sufficiently large length. The index set is independent of the length. -/
+theorem expands {e u : ℕ} (he : 0 < e) (hu : 0 < u) (hp : (4 * e + 2) * u ≤ p)
+    (B : Finset (Block p)) (hb : B.card ≤ width u p) :
+    ∃ s : Fin (degree e u),
+      e * (B.card - (B.image fun x => (perm he hu s p x).1).card) ≤ B.card := by
+  obtain ⟨hc, hg⟩ := chosen_spec he hu hp
+  have hcB : (B.image pack).card = B.card := Finset.card_image_of_injective _ pack_inj
+  have hl : (B.image pack).toList.toFinset = B.image pack := by ext; simp
+  rcases hg.2 _ (sample_mem B) with h | ⟨r, hr, hpass⟩
+  · simp only [hl, hcB] at h
+    exact (hb.not_gt h).elim
+  obtain ⟨i, hi, hri⟩ := List.mem_iff_getElem.mp hr
+  let s : Fin (degree e u) := ⟨i, hi.trans_eq (mem_tuples.mp hc).1⟩
+  have ht : table e u s p = r := by
+    unfold table
+    rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hi]
+    exact hri
+  refine ⟨s, ?_⟩
+  have him : (B.image pack).image (fun x => (lookup (alphabet p) r.1 x).1) =
+      (B.image fun x => (perm he hu s p x).1).image List.ofFn := by
+    rw [Finset.image_image, Finset.image_image]
+    apply Finset.image_congr
+    intro x _
+    have h := congrArg Prod.fst (pack_perm he hu s x)
+    simpa [pack, applyTable, hp, ht] using h.symm
+  unfold passes at hpass
+  rw [map_card, hl, hcB, him, Finset.card_image_of_injective _
+    List.ofFn_injective] at hpass
+  exact hpass
+
+/-- Uniform form of the finite expansion lemma used in Proposition 7.
+Both the forward and inverse evaluations on encoded words are primitive
+recursive in the length and the input. No advice depending on p is needed. -/
+theorem effective_family {e u : ℕ} (he : 0 < e) (hu : 0 < u) :
+    ∃ π : Fin (degree e u) → (p : ℕ) → Equiv.Perm (Block p),
+      (∀ s, ∃ f g : ℕ → Letter → Letter, Primrec₂ f ∧ Primrec₂ g ∧
+        ∀ p (x : Block p), pack (π s p x) = f p (pack x) ∧
+          pack ((π s p).symm x) = g p (pack x)) ∧
+      ∀ p ≥ (4 * e + 2) * u, ∀ B : Finset (Block p), B.card ≤ width u p →
+        ∃ s, e * (B.card - (B.image fun x => (π s p x).1).card) ≤ B.card := by
+  refine ⟨perm he hu, ?_, fun _ hp => expands he hu hp⟩
+  intro s
+  exact ⟨applyTable e u s false, applyTable e u s true, pr_applyTable _ _ _ _,
+    pr_applyTable _ _ _ _, fun _ x => ⟨pack_perm he hu s x, pack_symm he hu s x⟩⟩
 
 end Martin.RandomSlice.Expansion.Search

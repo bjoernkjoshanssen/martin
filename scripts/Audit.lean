@@ -121,3 +121,5 @@ import Martin
 #print axioms Martin.RandomSlice.Expansion.Search.select_spec
 #print axioms Martin.RandomSlice.Expansion.Search.pr_applyTable
 #print axioms Martin.RandomSlice.Expansion.Search.perm
+#print axioms Martin.RandomSlice.Expansion.Search.effective_family
+#check Martin.RandomSlice.Expansion.Search.effective_family
