@@ -254,4 +254,99 @@ theorem Law.product_bound {J K : Type} [Fintype J] [Fintype K]
 
 end Conditioning
 
+/-- Gain in bits from an outcome of mass u, with k fair bits as reference. -/
+noncomputable def bits (k u : ℝ) := k + Real.log u / Real.log 2
+
+private theorem compare_bits {p r s k δ : ℝ} (hr : 0 < r) (hs : 0 < s)
+    (h : Real.exp (-δ * Real.log 2) * (r * s) < p) :
+    bits k r + bits k s ≤ bits (2 * k) p + δ := by
+  have h₂ : 0 < Real.log 2 := Real.log_pos (by norm_num)
+  have hh := Real.log_lt_log (by positivity) h
+  rw [Real.log_mul (by positivity) (by positivity), Real.log_exp,
+    Real.log_mul hr.ne' hs.ne'] at hh
+  unfold bits
+  field_simp
+  linarith
+
+/-- The two predictions need not be independent. A lower-tail bound
+for the likelihood ratio suffices to compare all three typical gains. -/
+theorem two_prediction_step {Ω : Type} [MeasurableSpace Ω]
+    {μ : MeasureTheory.Measure Ω} [IsProbabilityMeasure μ]
+    {P R S : Ω → ℝ} {a b k δ η : ℝ}
+    (hr : ∀ᵐ z ∂μ, 0 < R z) (hs : ∀ᵐ z ∂μ, 0 < S z)
+    (hprod : ∀ t : ℝ, 0 ≤ t → μ.real {z | P z ≤ t * (R z * S z)} ≤ t)
+    (hsmall : 3 * η + Real.exp (-δ * Real.log 2) < 1)
+    (hp : μ.real {z | δ ≤ |bits (2 * k) (P z) - b|} < η)
+    (h₁ : μ.real {z | δ ≤ |bits k (R z) - a|} < η)
+    (h₂ : μ.real {z | δ ≤ |bits k (S z) - a|} < η) :
+    2 * a ≤ b + 4 * δ := by
+  let t := Real.exp (-δ * Real.log 2)
+  let U := {z | δ ≤ |bits (2 * k) (P z) - b|}
+  let V := {z | δ ≤ |bits k (R z) - a|}
+  let W := {z | δ ≤ |bits k (S z) - a|}
+  let E := {z | P z ≤ t * (R z * S z)}
+  have hu : μ.real (U ∪ V ∪ W ∪ E) < 1 := by
+    have h := hprod t (Real.exp_pos _).le
+    change μ.real U < η at hp
+    change μ.real V < η at h₁
+    change μ.real W < η at h₂
+    change μ.real E ≤ t at h
+    change 3 * η + t < 1 at hsmall
+    linarith [measureReal_union_le (μ := μ) U V,
+      measureReal_union_le (μ := μ) (U ∪ V) W, measureReal_union_le (μ := μ) (U ∪ V ∪ W) E]
+  have hex : ∃ z, 0 < R z ∧ 0 < S z ∧ z ∉ U ∪ V ∪ W ∪ E := by
+    by_contra h
+    have heq : U ∪ V ∪ W ∪ E =ᵐ[μ] Set.univ := by
+      filter_upwards [hr, hs] with z hz hz'
+      exact propext ⟨fun _ => trivial, fun _ => by
+        by_contra hn
+        exact h ⟨z, hz, hz', hn⟩⟩
+    rw [measureReal_congr heq, probReal_univ] at hu
+    exact (lt_irrefl _ hu)
+  obtain ⟨z, hz, hz', hn⟩ := hex
+  have hP : |bits (2 * k) (P z) - b| < δ :=
+    lt_of_not_ge fun h => hn (Or.inl (Or.inl (Or.inl h)))
+  have hR : |bits k (R z) - a| < δ :=
+    lt_of_not_ge fun h => hn (Or.inl (Or.inl (Or.inr h)))
+  have hS : |bits k (S z) - a| < δ :=
+    lt_of_not_ge fun h => hn (Or.inl (Or.inr h))
+  have hc : t * (R z * S z) < P z := lt_of_not_ge fun h => hn (Or.inr h)
+  linarith [(abs_lt.mp hP).2, (abs_lt.mp hR).1, (abs_lt.mp hS).1,
+    compare_bits (k := k) hz hz' hc]
+
+/-- Probabilistic form of the doubling dichotomy. At scale j, P is the
+law of the next double block and R,S are predictions for its two halves. -/
+theorem two_prediction_dichotomy {Ω : Type} [MeasurableSpace Ω]
+    {μ : MeasureTheory.Measure Ω} [IsProbabilityMeasure μ]
+    (P R S : ℕ → Ω → ℝ) (d : ℕ → ℝ) (hd : ∀ j, 0 ≤ d j)
+    (hr : ∀ j, ∀ᵐ z ∂μ, 0 < R j z) (hs : ∀ j, ∀ᵐ z ∂μ, 0 < S j z)
+    (hprod : ∀ j (t : ℝ), 0 ≤ t → μ.real {z | P j z ≤ t * (R j z * S j z)} ≤ t)
+    (hc : ∀ η δ : ℝ, 0 < η → 0 < δ → ∃ n, ∀ j ≥ n,
+      μ.real {z | δ ≤ |bits (2 * 2 ^ j) (P j z) - d (j + 1)|} < η ∧
+      μ.real {z | δ ≤ |bits (2 ^ j) (R j z) - d j|} < η ∧
+      μ.real {z | δ ≤ |bits (2 ^ j) (S j z) - d j|} < η) :
+    Filter.Tendsto d Filter.atTop (nhds (0 : ℝ)) ∨
+      ∃ c : ℝ, 0 < c ∧ ∃ n, ∀ j ≥ n, c * 2 ^ j ≤ d j := by
+  have hstep : ∀ ε : ℝ, 0 < ε → ∃ n, ∀ j ≥ n, 2 * d j ≤ d (j + 1) + ε := by
+    intro ε he
+    let δ := ε / 4
+    have hδ : 0 < δ := by unfold δ; positivity
+    let a := Real.exp (-δ * Real.log 2)
+    have ha : a < 1 := Real.exp_lt_one_iff.mpr
+      (mul_neg_of_neg_of_pos (neg_neg_of_pos hδ) (Real.log_pos (by norm_num)))
+    obtain ⟨n, hn⟩ := hc ((1 - a) / 4) δ (by linarith) hδ
+    refine ⟨n, ?_⟩
+    intro j hj
+    obtain ⟨hp, h₁, h₂⟩ := hn j hj
+    have h := two_prediction_step (hr j) (hs j) (hprod j)
+      (by change 3 * ((1 - a) / 4) + a < 1; linarith) hp h₁ h₂
+    unfold δ at h
+    linarith
+  apply (gain_dichotomy d hstep).imp_left
+  intro h
+  rw [Metric.tendsto_atTop]
+  intro ε he
+  obtain ⟨n, hn⟩ := h ε he
+  exact ⟨n, fun j hj => by simpa [Real.dist_eq, abs_of_nonneg (hd j)] using hn j hj⟩
+
 end Martin.RandomSlice
