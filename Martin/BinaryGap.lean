@@ -130,4 +130,86 @@ theorem child_unique {S T : Support} {b c : Bool} (hs : 3 ≤ first S) (ht : 3 �
   rw [hr, hbc] at h
   exact ⟨(act _).injective h, hbc⟩
 
+abbrev Coeff := Support →₀ ℝ
+
+private theorem partial_energy (φ : Coeff) (A : Finset Support) :
+    (∑ S ∈ A, φ S ^ 2) ≤ energy φ := by
+  classical
+  calc
+    _ ≤ ∑ S ∈ A ∪ φ.support, φ S ^ 2 :=
+      Finset.sum_le_sum_of_subset_of_nonneg Finset.subset_union_left (fun _ _ _ => sq_nonneg _)
+    _ = energy φ := by
+      symm
+      exact Finset.sum_subset Finset.subset_union_right fun S _ h => by
+        simp [Finsupp.notMem_support_iff.mp h]
+
+noncomputable def copies (φ : Coeff) (S : Support) : ℝ :=
+  if 3 ≤ first S then ∑ b : Bool, φ (child S b) ^ 2 else 0
+
+theorem copies_le (φ : Coeff) : (∑ S ∈ φ.support, copies φ S) ≤ energy φ := by
+  classical
+  let A := φ.support.filter fun S => 3 ≤ first S
+  let f := fun p : Support × Bool => child p.1 p.2
+  have hinj : Set.InjOn f (↑(A ×ˢ Finset.univ)) := by
+    rintro ⟨S, b⟩ hS ⟨T, c⟩ hT he
+    have hs := (Finset.mem_filter.mp (Finset.mem_product.mp hS).1).2
+    have ht := (Finset.mem_filter.mp (Finset.mem_product.mp hT).1).2
+    exact Prod.ext (child_unique hs ht he).1 (child_unique hs ht he).2
+  have h := partial_energy φ ((A ×ˢ Finset.univ).image f)
+  rw [Finset.sum_image hinj, Finset.sum_product] at h
+  simpa only [copies, ← Finset.sum_filter, A, f] using h
+
+noncomputable def diff (s : Move) (φ : Coeff) := φ - φ.embDomain (act s)
+
+noncomputable def edge (i : Fin 3) (φ : Coeff) :=
+  φ.filter fun S => i.val ∈ S.val
+
+theorem diff_apply (s : Move) (φ : Coeff) (S : Support) :
+    diff s φ S = φ S - φ (act s S) := by
+  have h : act s (act s S) = S := Subtype.ext (dual_involutive s S.val)
+  have he := Finsupp.embDomain_apply_self (act s) φ (act s S)
+  rw [h] at he
+  rw [diff, Finsupp.sub_apply, he]
+
+private theorem local_bound (φ : Coeff) (S : Support) :
+    6 * φ S ^ 2 ≤ 4 * copies φ S + 12 * (∑ s : Move, diff s φ S ^ 2) +
+      6 * (∑ i : Fin 3, edge i φ S ^ 2) := by
+  have hd : 0 ≤ ∑ s : Move, diff s φ S ^ 2 := by positivity
+  have he : 0 ≤ ∑ i : Fin 3, edge i φ S ^ 2 := by positivity
+  unfold copies
+  split
+  · have h : (∑ b : Bool, diff (direction S, b) φ S ^ 2) ≤
+        ∑ s : Move, diff s φ S ^ 2 := by
+      rw [Fintype.sum_prod_type]
+      exact Finset.single_le_sum (f := fun r : Fin 2 => ∑ b : Bool, diff (r, b) φ S ^ 2)
+        (fun _ _ => by positivity) (Finset.mem_univ (direction S))
+    have hlocal (b : Bool) : 3 * φ S ^ 2 ≤
+        4 * φ (child S b) ^ 2 + 12 * diff (direction S, b) φ S ^ 2 := by
+      rw [diff_apply]
+      unfold child
+      nlinarith [sq_nonneg (3 * φ S - 4 * φ (act (direction S, b) S))]
+    rw [Fintype.sum_bool] at h ⊢
+    linarith [hlocal true, hlocal false]
+  · rename_i hn
+    let i : Fin 3 := ⟨first S, by omega⟩
+    have hi : edge i φ S = φ S := by
+      simp [edge, Finsupp.filter_apply, i, first_mem]
+    have h := Finset.single_le_sum (f := fun j : Fin 3 => edge j φ S ^ 2)
+      (fun _ _ => sq_nonneg _) (Finset.mem_univ i)
+    rw [hi] at h
+    linarith
+
+/-- A spectral gap on the nonconstant coefficients, independent of dimension. -/
+theorem energy_gap (φ : Coeff) :
+    energy φ ≤ 6 * (∑ s : Move, energy (diff s φ)) + 3 * ∑ i : Fin 3, energy (edge i φ) := by
+  have bound {ι : Type} [Fintype ι] (D : ι → Coeff) :
+      (∑ S ∈ φ.support, ∑ i, D i S ^ 2) ≤ ∑ i, energy (D i) := by
+    rw [Finset.sum_comm]
+    exact Finset.sum_le_sum fun i _ => partial_energy _ _
+  have h := Finset.sum_le_sum (s := φ.support) fun S _ => local_bound φ S
+  rw [Finset.sum_add_distrib, Finset.sum_add_distrib, ← Finset.mul_sum,
+    ← Finset.mul_sum, ← Finset.mul_sum, ← Finset.mul_sum] at h
+  change 6 * energy φ ≤ _ at h
+  linarith [copies_le φ, bound (fun s => diff s φ), bound (fun i => edge i φ)]
+
 end Martin.RandomSlice.BinaryGap
