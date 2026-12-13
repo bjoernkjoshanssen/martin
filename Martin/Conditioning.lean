@@ -1,6 +1,7 @@
 module
 
 public import Martin.Predictor
+public import Mathlib.Analysis.SpecialFunctions.Log.Basic
 public import Mathlib.MeasureTheory.Integral.Bochner.Set
 
 /-!
@@ -340,5 +341,53 @@ theorem change_of_conditioning {μ : MeasureTheory.Measure Oracle} [IsFiniteMeas
       (hu.trans_le (min_le_right _ _))
     apply lt_of_mul_lt_mul_left _ hd.le
     linarith
+
+private theorem log_close {p q t : ℝ} (ht : 0 < t)
+    (h : |p - q| < min (1 - Real.exp (-t)) (Real.exp t - 1) * p) :
+    |Real.log p - Real.log q| < t := by
+  have hd : 0 < min (1 - Real.exp (-t)) (Real.exp t - 1) :=
+    lt_min (sub_pos.mpr (Real.exp_lt_one_iff.mpr (neg_neg_of_pos ht)))
+      (sub_pos.mpr (Real.one_lt_exp_iff.mpr ht))
+  have hp := pos_of_mul_pos_right ((abs_nonneg _).trans_lt h) hd.le
+  have h₁ := (abs_lt.mp (h.trans_le
+    (mul_le_mul_of_nonneg_right (min_le_left _ _) hp.le))).2
+  have h₂ := (abs_lt.mp (h.trans_le
+    (mul_le_mul_of_nonneg_right (min_le_right _ _) hp.le))).1
+  have hl : Real.exp (-t) * p < q := by linarith
+  have hq := (mul_pos (Real.exp_pos _) hp).trans hl
+  rw [abs_sub_comm, ← Real.log_div hq.ne' hp.ne', abs_lt]
+  exact ⟨(Real.lt_log_iff_exp_lt (div_pos hq hp)).mpr ((lt_div_iff₀ hp).mpr hl),
+    (Real.log_lt_iff_lt_exp (div_pos hq hp)).mpr ((div_lt_iff₀ hp).mpr (by linarith))⟩
+
+/-- Realized binary log probabilities agree in probability, uniformly over
+all finite targets and all common observations revealing the chosen prefix. -/
+theorem change_of_conditioning_log {μ : MeasureTheory.Measure Oracle} [IsFiniteMeasure μ]
+    {Y Z : Oracle → Oracle} (hy : Measurable Y) (hz : Measurable Z)
+    (hr : ∀ x, Equivalent (Y x) (Z x)) {ε τ : ℝ} (he : 0 < ε) (ht : 0 < τ) :
+    ∃ n : ℕ, ∀ {W I : Type} [MeasurableSpace W] [Fintype I]
+      (w : Oracle → W) (r : W → Fin n → Bool), Measurable r →
+      (∀ x, r (w x) = prefixBits n x) →
+      ∀ (V : Oracle → I) (P Q : W × Oracle → I → ℝ),
+      Conditioning.Law μ (fun x => (w x, Y x)) V P →
+      Conditioning.Law μ (fun x => (w x, Z x)) V Q →
+      μ.real {x | τ ≤ |Real.log (P (w x, Y x) (V x)) / Real.log 2 -
+        Real.log (Q (w x, Z x) (V x)) / Real.log 2|} < ε := by
+  have h2 : 0 < Real.log 2 := Real.log_pos (by norm_num)
+  let t := τ * Real.log 2
+  have ht' : 0 < t := mul_pos ht h2
+  have hd : 0 < min (1 - Real.exp (-t)) (Real.exp t - 1) :=
+    lt_min (sub_pos.mpr (Real.exp_lt_one_iff.mpr (neg_neg_of_pos ht')))
+      (sub_pos.mpr (Real.one_lt_exp_iff.mpr ht'))
+  obtain ⟨n, hn⟩ := change_of_conditioning (μ := μ) hy hz hr he hd
+  refine ⟨n, ?_⟩
+  intro W I _ _ w r mr hw V P Q hp hq
+  refine lt_of_le_of_lt (measureReal_mono ?_) (hn w r mr hw V P Q hp hq).2
+  intro x hx
+  by_contra h
+  change τ ≤ |Real.log (P (w x, Y x) (V x)) / Real.log 2 -
+    Real.log (Q (w x, Z x) (V x)) / Real.log 2| at hx
+  apply (not_lt_of_ge hx)
+  rw [← sub_div, abs_div, abs_of_pos h2, div_lt_iff₀ h2]
+  exact log_close ht' (lt_of_not_ge h)
 
 end Martin.RandomSlice
