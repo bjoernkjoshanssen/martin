@@ -19,9 +19,9 @@ open Martin.RationalComputability Encodable MeasureTheory
 
 local instance : Encodable Position := (inferInstance : Primcodable Position).toEncodable
 
-private def weight (p : Position) := p.1.natAbs
+def weight (p : Position) := p.1.natAbs
 
-private def fresh (l : List Position) : Position :=
+def fresh (l : List Position) : Position :=
   (Int.ofNat ((l.map weight).sum + 1), 0)
 
 private theorem fresh_not_mem (l : List Position) : fresh l ∉ l := by
@@ -36,19 +36,19 @@ private theorem fresh_not_mem (l : List Position) : fresh l ∉ l := by
       · exact (ih h).trans (Nat.le_add_left _ _)
   intro h
   have hh := bound (fresh l) l h
-  simp [weight, fresh] at hh
+  exact Nat.not_succ_le_self _ hh
 
-private def color (r : ℕ) : Fin 64 := ⟨(r - 1) % 64, Nat.mod_lt _ (by decide)⟩
+def color (r : ℕ) : Fin 64 := ⟨(r - 1) % 64, Nat.mod_lt _ (by decide)⟩
 
-private def request (n : ℕ) (l : List Position) : Position :=
+def request (n : ℕ) (l : List Position) : Position :=
   if n = 0 then (0, 0)
   else if (n - 1) % 65 = 0 then (decode₂ Position ((n - 1) / 65)).getD (0, 0)
   else positionShuffle (color ((n - 1) % 65)) (l.getD ((n - 1) / 65) (0, 0))
 
-private def pick (n : ℕ) (l : List Position) : Position :=
+def pick (n : ℕ) (l : List Position) : Position :=
   if l.idxOf (request n l) < l.length then fresh l else request n l
 
-private def pool : ℕ → List Position :=
+def pool : ℕ → List Position :=
   Nat.rec [] (fun n l => l ++ [pick n l])
 
 def point (n : ℕ) : Position := pick n (pool n)
@@ -129,5 +129,78 @@ theorem rank_shuffle_lt (s : Fin 64) {i p : ℕ} (hi : i < p) :
   rw [← he, rank_point]
   dsimp [n] at hj
   omega
+
+private theorem primrec_fresh : Primrec fresh := by
+  have hw : Primrec weight := primrec_int_natAbs.comp Primrec.fst
+  have hs : Primrec (fun l : List Position => (l.map weight).sum) :=
+    Primrec.list_sum (Primrec.list_map Primrec.id (hw.comp Primrec.snd).to₂)
+  exact (primrec_int_ofNat.comp (Primrec.succ.comp hs)).pair (Primrec.const 0)
+
+private theorem primrec_color : Primrec color :=
+  Primrec.fin_val_iff.mp
+    (Primrec.nat_mod.comp (Primrec.nat_sub.comp Primrec.id (Primrec.const 1))
+      (Primrec.const 64))
+
+private theorem primrec_request : Primrec₂ request := by
+  have ha : Primrec (fun x : ℕ × List Position => x.1 - 1) :=
+    Primrec.nat_sub.comp Primrec.fst (Primrec.const 1)
+  have hd := Primrec.nat_div.comp ha (Primrec.const 65)
+  have hr := Primrec.nat_mod.comp ha (Primrec.const 65)
+  exact (Primrec.ite (Primrec.eq.comp Primrec.fst (Primrec.const 0))
+    (Primrec.const ((0, 0) : Position))
+    (Primrec.ite (Primrec.eq.comp hr (Primrec.const 0))
+      (Primrec.option_getD.comp (Primrec.decode₂.comp hd) (Primrec.const (0, 0)))
+      (primrec_positionShuffle.comp (primrec_color.comp hr)
+        ((Primrec.list_getD (0, 0)).comp Primrec.snd hd)))).to₂
+
+private theorem primrec_pick : Primrec₂ pick :=
+  (Primrec.ite (Primrec.nat_lt.comp (Primrec.list_idxOf.comp primrec_request Primrec.snd)
+    (Primrec.list_length.comp Primrec.snd)) (primrec_fresh.comp Primrec.snd)
+    primrec_request).to₂
+
+private theorem primrec_pool : Primrec pool :=
+  Primrec.nat_rec₁ [] (Primrec.list_concat.comp Primrec.snd primrec_pick).to₂
+
+theorem primrec_point : Primrec point := primrec_pick.comp Primrec.id primrec_pool
+
+theorem primrec_rank : Primrec rank :=
+  Primrec.list_idxOf.comp Primrec.id (primrec_pool.comp (Primrec.succ.comp
+    (Primrec.succ.comp (Primrec.nat_mul.comp (Primrec.const 65) Primrec.encode))))
+
+def code : PositionReal → Oracle := reindex point
+
+theorem preserves : MeasurePreserving code (coinMeasure Position) fairCoin :=
+  measurePreserving_reindex point point_injective
+
+theorem equivalent (z : PositionReal) : Equivalent (code z) (encodeCoordinates z) := by
+  constructor
+  · have h := reduces_reindex (encodeCoordinates z) (Primrec.encode.comp primrec_point).to_comp
+    simpa only [Function.comp_def, encodeCoordinates_apply] using h
+  · let g := fun n => (decode₂ Position n).map rank
+    have hg : Primrec g :=
+      Primrec.option_map Primrec.decode₂ (primrec_rank.comp Primrec.snd).to₂
+    have he : encodeCoordinates z = optionReindex (code z) g := by
+      funext n
+      cases h : decode₂ Position n <;>
+        simp [encodeCoordinates, optionReindex, g, h, code, reindex]
+    rw [he]
+    exact optionReindex_reduces _ hg
+
+/-- The child prefix is read by a fixed finite table on the parent prefix. -/
+def childPrefix (p : ℕ) (s : Fin 64) (w : Fin (66 * p) → Bool) (i : Fin p) : Bool :=
+  w ⟨rank (positionShuffle s (point i)), rank_shuffle_lt s i.isLt⟩
+
+theorem childPrefix_correct (p : ℕ) (s : Fin 64) (z : PositionReal) :
+    childPrefix p s (Martin.Measure.prefixBits (66 * p) (code z)) =
+      Martin.Measure.prefixBits p (code (shuffleChild s z)) := by
+  funext i
+  simp [childPrefix, Martin.Measure.prefixBits, code, reindex, shuffleChild]
+
+/-- No coding hypothesis remains in the reduction to atomless predictions. -/
+theorem baseAlternative {f : Oracle → Oracle} (hm : Measurable f) (hi : TuringInvariant f)
+    (hp : ∀ b, (∀ a, coinMeasure Position {z | f (join b (code z)) = a} = 0) →
+      Predictable (fun z => f (join b (code z)))) :
+    BaseAlternative f :=
+  baseAlternative_of_prediction hm hi code preserves equivalent hp
 
 end Martin.RandomSlice.Dense
