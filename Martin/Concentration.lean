@@ -43,7 +43,8 @@ private theorem centre_exists {Y : Oracle → Oracle} (hy : Measurable Y) (p q :
   let S := {z | H z ≤ -1}
   have hs : MeasurableSet S := measurableSet_le hm measurable_const
   have ht : fairCoin.real S ≤ 1 / 2 := by
-    simpa [S, H, Real.exp_neg, one_div] using blockGain_lower_tail hy p q 1
+    simpa [S, H, Real.exp_neg, Real.exp_log (by norm_num : (0 : ℝ) < 2), one_div] using
+      blockGain_lower_tail hy p q 1
   have hleft : 0 ≤ g (-2) := by
     have hi' : Integrable (S.indicator (fun _ => (2 : ℝ))) fairCoin :=
       (integrable_const _).indicator hs
@@ -83,19 +84,68 @@ private theorem unclip {H : Oracle → ℝ} (hm : Measurable H) {c : ℝ}
     intro z hz
     change r ≤ |H z - c| at hz
     change r ^ 2 ≤ (max (-1) (min 1 (H z - c))) ^ 2
-    rw [← sq_abs]
+    rw [← sq_abs (max (-1) (min 1 (H z - c)))]
     apply pow_le_pow_left₀ hr.le _ 2
-    rw [le_abs] at hz ⊢
-    rcases hz with h | h
-    · exact Or.inl (le_max_of_le_right (le_min hr' h))
-    · right
-      have hu : max (-1) (min 1 (H z - c)) ≤ -r :=
-        max_le (by linarith) (min_le_of_right_le (by linarith))
-      linarith
+    by_contra! h
+    rw [abs_lt] at h
+    apply (not_lt_of_ge hz)
+    rw [abs_lt]
+    simp only [min_def, max_def] at h
+    grind
   have h := mul_meas_ge_le_integral_of_nonneg
     (Filter.Eventually.of_forall fun z => sq_nonneg (F z)) hi (r ^ 2)
   unfold variance at hv
   simp only [hc, sub_zero] at hv
   exact (measureReal_mono hs).trans_lt (lt_of_mul_lt_mul_left (h.trans_lt hv) (sq_nonneg _))
+
+/-- Lemma 4, uniform over all lengths q of the unknown block.
+The deterministic centres are chosen before either error tolerance. -/
+theorem block_concentration {f : Oracle → Oracle} (hf : Measurable f)
+    (hi : TuringInvariant f) (b : Oracle) :
+    ∃ d : ℕ → ℕ → ℝ, (∀ p q, d p q ∈ Set.Icc 0 (q : ℝ)) ∧
+      ∀ ε τ : ℝ, 0 < ε → 0 < τ → ∃ n, ∀ p ≥ n, ∀ q,
+        fairCoin.real {z | τ ≤ |blockGain (fun x => f (join b x)) p (p + q) z - d p q|} < ε := by
+  let Y := fun x => f (join b x)
+  have hy : Measurable Y := hf.comp (measurable_join measurable_const measurable_id)
+  choose c hcu hcz using centre_exists hy
+  refine ⟨fun p q => max 0 (c p q), fun p q =>
+    ⟨le_max_left _ _, max_le (Nat.cast_nonneg _) (hcu p q)⟩, ?_⟩
+  intro ε τ he ht
+  let r := min 1 (τ / 3)
+  have hr : 0 < r := by unfold r; positivity
+  have hr' : r ≤ 1 := min_le_left _ _
+  have hrτ : r ≤ τ / 3 := min_le_right _ _
+  let a := Real.exp (-r * Real.log 2)
+  have ha : a < 1 := Real.exp_lt_one_iff.mpr
+    (mul_neg_of_neg_of_pos (neg_neg_of_pos hr) (Real.log_pos (by norm_num)))
+  have hδ : 0 < min ε (1 - a) := lt_min he (sub_pos.mpr ha)
+  obtain ⟨n, hn⟩ := clipped_gain_variance hf hi b (mul_pos (sq_pos_of_pos hr) hδ)
+  refine ⟨n, ?_⟩
+  intro p hp q
+  let H := blockGain Y p (p + q)
+  let E := {z | r ≤ |H z - c p q|}
+  have hE : fairCoin.real E < min ε (1 - a) :=
+    unclip (measurable_blockGain hy _ _) (hcz p q) hr hr' (hn p hp (p + q) (c p q))
+  have lower : -2 * r ≤ c p q := by
+    by_contra! hneg
+    let B := {z | H z ≤ -r}
+    have hB : fairCoin.real B ≤ a := blockGain_lower_tail hy p q r
+    have cover : Set.univ ⊆ E ∪ B := by
+      intro z _
+      by_cases hz : H z ≤ -r
+      · exact Or.inr hz
+      · exact Or.inl (le_trans (by linarith : r ≤ H z - c p q) (le_abs_self _))
+    have hu := (measureReal_mono (μ := fairCoin) cover).trans (measureReal_union_le _ _)
+    rw [probReal_univ] at hu
+    linarith [hE.trans_le (min_le_right _ _)]
+  refine lt_of_le_of_lt (measureReal_mono ?_) (hE.trans_le (min_le_left _ _))
+  intro z hz
+  change τ ≤ |H z - max 0 (c p q)| at hz
+  change r ≤ |H z - c p q|
+  by_contra! hn'
+  rw [abs_lt] at hn'
+  apply (not_lt_of_ge hz)
+  rw [abs_lt, max_def]
+  split <;> constructor <;> linarith
 
 end Martin.RandomSlice
