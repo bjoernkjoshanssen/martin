@@ -15,6 +15,7 @@ public import Martin.DenseCoding
 public import Martin.Conditioning
 public import Martin.BlockLaw
 public import Martin.BinaryGap
+public import Martin.Concentration
 public import Martin.MeasurableCountableToOne
 public import Martin.MeasurableBinaryDeterminacy
 
