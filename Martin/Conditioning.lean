@@ -56,16 +56,16 @@ theorem predict_output {μ : MeasureTheory.Measure Oracle} [IsFiniteMeasure μ]
   intro x hx h
   apply hx
   change t (prefixBits n x) = e x at h
+  change readout (t (prefixBits n x)) (Y x) = Z x
   rw [h]
   exact readout_correct (hc x)
 
 namespace Conditioning
 
 variable {Ω X Y I : Type*} [MeasurableSpace Ω] [MeasurableSpace X] [MeasurableSpace Y]
-  [Fintype I] {μ : MeasureTheory.Measure Ω} [IsFiniteMeasure μ]
+  [Fintype I] {μ : MeasureTheory.Measure Ω}
 
-open scoped Classical
-
+open Classical in
 /-- Difference between the predicted probability of a test and its
 observed value. The acceptance set may depend on the outcome index. -/
 noncomputable def residual (A : X → Prop) (p : ℝ) (b : Prop) : X → ℝ :=
@@ -126,7 +126,101 @@ theorem score_identity (hp : Law μ A V P) (hq : Law μ B V Q)
     ring
   · have hx := mt (hd j).mp h
     have hy := mt (he j).mp h
-    simp [residual, hx, hy, abs_of_nonpos (sub_nonpos.mpr (le_of_not_gt h))] <;> ring
+    simp [residual, hx, hy, abs_of_nonpos (sub_nonpos.mpr (le_of_not_gt h))]
+
+/-- A common exceptional set costs at most three times its probability
+in expected total variation, uniformly over all finite target alphabets. -/
+theorem variation_le [IsFiniteMeasure μ] (hp : Law μ A V P) (hq : Law μ B V Q)
+    {g : X → Y} {h : Y → X} (hg : Measurable g) (hh : Measurable h)
+    {U : Set Ω} (hu : MeasurableSet U)
+    (hc : ∀ z, z ∉ U → g (A z) = B z ∧ h (B z) = A z) :
+    (∫ z, ∑ j, |P (A z) j - Q (B z) j| ∂μ) / 2 ≤ 3 * μ.real U := by
+  let D := fun j => {x | Q (g x) j < P x j}
+  let E := fun j => {y | Q y j < P (h y) j}
+  obtain ⟨idp, zp⟩ := hp.test D fun j =>
+    measurableSet_lt ((hq.measurable j).comp hg) (hp.measurable j)
+  obtain ⟨idq, zq⟩ := hq.test E fun j =>
+    measurableSet_lt (hq.measurable j) ((hp.measurable j).comp hh)
+  let err := U.indicator (fun _ => (1 : ℝ))
+  have ie : Integrable err μ := (integrable_const _).indicator hu
+  have ze : (∫ z, err z ∂μ) = μ.real U := by
+    rw [show err = U.indicator (fun _ => (1 : ℝ)) from rfl, integral_indicator_const _ hu]
+    simp
+  have hi : Integrable (fun z => ∑ j, |P (A z) j - Q (B z) j|) μ :=
+    integrable_finsetSum _ fun j _ => ((hp.integrable j).sub (hq.integrable j)).abs
+  have hle : (∫ z, ∑ j, |P (A z) j - Q (B z) j| ∂μ) ≤
+      ∫ z, 2 * (score P D (A z) (V z) - score Q E (B z) (V z)) + 6 * err z ∂μ := by
+    apply integral_mono hi (((idp.sub idq).const_mul 2).add (ie.const_mul 6))
+    intro z
+    change (∑ j, |P (A z) j - Q (B z) j|) ≤
+      2 * (score P D (A z) (V z) - score Q E (B z) (V z)) + 6 * err z
+    by_cases hz : z ∈ U
+    · have hm : (∑ j, |P (A z) j - Q (B z) j|) ≤ 2 := by
+        calc
+          _ ≤ ∑ j, (P (A z) j + Q (B z) j) := by
+            apply Finset.sum_le_sum
+            intro j _
+            exact abs_le.mpr ⟨by linarith [hp.nonneg (A z) j], by linarith [hq.nonneg (B z) j]⟩
+          _ = 2 := by rw [Finset.sum_add_distrib, hp.total, hq.total]; norm_num
+      rw [show err z = 1 from Set.indicator_of_mem hz _]
+      linarith [(abs_le.mp (score_bound hp D (A z) (V z))).1,
+        (abs_le.mp (score_bound hq E (B z) (V z))).2]
+    · obtain ⟨ha, hb⟩ := hc z hz
+      rw [show err z = 0 from Set.indicator_of_notMem hz _, mul_zero, add_zero]
+      exact (score_identity hp hq D E (A z) (B z) (V z)
+        (fun j => by simp [D, ha]) (fun j => by simp [E, hb])).le
+  rw [integral_add ((idp.sub idq).const_mul 2) (ie.const_mul 6), integral_const_mul,
+    integral_sub idp idq, zp, zq, integral_const_mul, ze] at hle
+  linarith
 
 end Conditioning
+
+/-- Lemma 3, expected total variation. The prefix length is chosen before
+the extra observation W, the alphabet I, the target V and the two laws. -/
+theorem change_of_conditioning {μ : MeasureTheory.Measure Oracle} [IsFiniteMeasure μ]
+    {Y Z : Oracle → Oracle} (hy : Measurable Y) (hz : Measurable Z)
+    (hr : ∀ x, Equivalent (Y x) (Z x)) {ε : ℝ} (he : 0 < ε) :
+    ∃ n : ℕ, ∀ {W I : Type} [MeasurableSpace W] [Fintype I]
+      (w : Oracle → W) (r : W → Fin n → Bool), Measurable r →
+      (∀ x, r (w x) = prefixBits n x) →
+      ∀ (V : Oracle → I) (P Q : W × Oracle → I → ℝ),
+      Conditioning.Law μ (fun x => (w x, Y x)) V P →
+      Conditioning.Law μ (fun x => (w x, Z x)) V Q →
+      (∫ x, ∑ j, |P (w x, Y x) j - Q (w x, Z x) j| ∂μ) / 2 < ε := by
+  obtain ⟨a, g, hg, eg⟩ := predict_output (μ := μ) hy hz (fun x => (hr x).2)
+    (show 0 < ε / 6 by positivity)
+  obtain ⟨b, h, hh, eh⟩ := predict_output (μ := μ) hz hy (fun x => (hr x).1)
+    (show 0 < ε / 6 by positivity)
+  let S := {x | g (prefixBits a x, Y x) ≠ Z x}
+  let T := {x | h (prefixBits b x, Z x) ≠ Y x}
+  have hs : MeasurableSet S :=
+    (measurableSet_eq_fun (hg.comp ((measurable_prefixBits a).prodMk hy)) hz).compl
+  have ht : MeasurableSet T :=
+    (measurableSet_eq_fun (hh.comp ((measurable_prefixBits b).prodMk hz)) hy).compl
+  refine ⟨max a b, ?_⟩
+  intro W I _ _ w r mr hw V P Q hp hq
+  let ra := fun u i => r u (Fin.castLE (le_max_left a b) i)
+  let rb := fun u i => r u (Fin.castLE (le_max_right a b) i)
+  have ma : Measurable ra := Measurable.of_eval fun i => (measurable_pi_apply _).comp mr
+  have mb : Measurable rb := Measurable.of_eval fun i => (measurable_pi_apply _).comp mr
+  have ga : Measurable (fun p : W × Oracle => (p.1, g (ra p.1, p.2))) :=
+    measurable_fst.prodMk (hg.comp ((ma.comp measurable_fst).prodMk measurable_snd))
+  have gb : Measurable (fun p : W × Oracle => (p.1, h (rb p.1, p.2))) :=
+    measurable_fst.prodMk (hh.comp ((mb.comp measurable_fst).prodMk measurable_snd))
+  refine lt_of_le_of_lt (Conditioning.variation_le hp hq ga gb (hs.union ht) ?_) ?_
+  · intro x hx
+    have ha : ra (w x) = prefixBits a x := by unfold ra; rw [hw]; rfl
+    have hb : rb (w x) = prefixBits b x := by unfold rb; rw [hw]; rfl
+    have hxg : g (prefixBits a x, Y x) = Z x := by
+      by_contra hn
+      exact hx (Or.inl hn)
+    have hxh : h (prefixBits b x, Z x) = Y x := by
+      by_contra hn
+      exact hx (Or.inr hn)
+    simp [ha, hb, hxg, hxh]
+  · have hst := measureReal_union_le (μ := μ) S T
+    change μ.real S < ε / 6 at eg
+    change μ.real T < ε / 6 at eh
+    linarith
+
 end Martin.RandomSlice
