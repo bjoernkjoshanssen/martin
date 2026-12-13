@@ -133,3 +133,5 @@ import Martin
 #print axioms Martin.RandomSlice.Prediction.vanishing_deficit
 #print axioms Martin.RandomSlice.Prediction.sharp_regimes
 #check Martin.RandomSlice.Prediction.sharp_regimes
+#print axioms Martin.RandomSlice.Prediction.forecast_dyadic
+#print axioms Martin.RandomSlice.Prediction.forecast_128

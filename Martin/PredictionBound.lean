@@ -418,4 +418,109 @@ theorem sharp_regimes {f : Oracle → Oracle} (hf : Measurable f) (hi : TuringIn
   rintro ⟨c, hc, hlin⟩
   exact vanishing_deficit hf hi x (fun j => (hd j).2) ho hc hlin
 
+
+/-- Recover finite extensions from a prefix and the output. -/
+def Forecast (Y : Oracle → Oracle) (p q : ℕ) (ε : ℝ) : Prop :=
+  ∃ g : Word p × Oracle → Word q, Measurable g ∧
+    fairCoin.real {z | g (observation Y p z) ≠ prefixBits q z} < ε
+
+theorem Forecast.trans {q n : ℕ} {ε η : ℝ} (h : Forecast Y p q ε) (h' : Forecast Y q n η) :
+    Forecast Y p n (ε + η) := by
+  obtain ⟨g, mg, hg⟩ := h
+  obtain ⟨f, mf, hf⟩ := h'
+  refine ⟨fun x => f (g x, x.2), mf.comp (mg.prodMk measurable_snd), ?_⟩
+  refine lt_of_le_of_lt ((measureReal_mono ?_).trans (measureReal_union_le _ _)) (add_lt_add hg hf)
+  intro z hz
+  by_cases he : g (observation Y p z) = prefixBits q z
+  · right
+    change f (g (observation Y p z), Y z) ≠ prefixBits n z at hz
+    rw [he] at hz
+    exact hz
+  · exact Or.inl he
+
+private theorem majority {X I : Type} [MeasurableSpace X] [Fintype I]
+    [Nonempty I] [MeasurableSpace I] (P : X → I → ℝ)
+    (hm : ∀ i, Measurable fun x => P x i)
+    (hn : ∀ x i, 0 ≤ P x i) (ht : ∀ x, ∑ i, P x i = 1) :
+    ∃ g : X → I, Measurable g ∧ ∀ x i, 1 / 2 < P x i → g x = i := by
+  classical
+  let pick (w : I → Bool) :=
+    if h : ∃ i, w i = true then h.choose else Classical.choice (inferInstance : Nonempty I)
+  let flags := fun x i => if 1 / 2 < P x i then true else false
+  have mf : Measurable flags := Measurable.of_eval fun i =>
+    Measurable.ite (measurableSet_lt measurable_const (hm i)) measurable_const measurable_const
+  refine ⟨pick ∘ flags, (measurable_of_finite pick).comp mf, ?_⟩
+  intro x i hi
+  have h : ∃ j, flags x j = true := ⟨i, by simp [flags, hi]⟩
+  have hj : 1 / 2 < P x h.choose := by simpa [flags] using h.choose_spec
+  change pick (flags x) = i
+  rw [show pick (flags x) = h.choose by simp only [pick, dite_eq_left h]]
+  by_contra hne
+  have hs := Finset.sum_le_sum_of_subset_of_nonneg
+    (Finset.subset_univ ({h.choose, i} : Finset I)) (fun j _ _ => hn x j)
+  rw [ht, Finset.sum_pair hne] at hs
+  linarith
+
+private theorem double_forecast (hy : Measurable Y) {d ε : ℝ}
+    (hd : (p : ℝ) - d < 1 / 2)
+    (hc : fairCoin.real {z | 1 / 2 ≤ |bits p (actual Y p z) - d|} < ε) :
+    Forecast Y p (p + p) ε := by
+  have hp := blockLaw_spec hy p (p + p)
+  obtain ⟨g, mg, hg⟩ := majority _ hp.measurable hp.nonneg hp.total
+  refine ⟨g, mg, ?_⟩
+  let B := {z | 1 / 2 ≤ |bits p (actual Y p z) - d|}
+  let E := {z | g (observation Y p z) ≠ prefixBits (p + p) z}
+  have he : E ∩ B =ᵐ[fairCoin] E := by
+    filter_upwards [hp.realized_pos] with z hz
+    refine ⟨fun h => h.1, fun h => ⟨h, ?_⟩⟩
+    have hle : actual Y p z ≤ 1 / 2 := le_of_not_gt fun hgt => h (hg _ _ hgt)
+    change 0 < actual Y p z at hz
+    have hl := Real.log_le_log hz hle
+    rw [Real.log_div one_ne_zero (by norm_num), Real.log_one] at hl
+    have hx : Real.log (actual Y p z) / Real.log 2 ≤ -1 := by
+      rw [div_le_iff₀ (Real.log_pos (by norm_num : (1 : ℝ) < 2))]
+      linarith
+    change 1 / 2 ≤ |bits p (actual Y p z) - d|
+    apply le_trans _ (neg_le_abs _)
+    unfold bits
+    linarith
+  exact (measureReal_congr he).symm.trans_lt
+    ((measureReal_mono Set.inter_subset_right).trans_lt hc)
+
+/-- Iterate the Borel one-step predictors a fixed number of times.
+On the event that each individual prediction is correct, the composite
+uses the true prefix at every step. -/
+theorem forecast_dyadic (hy : Measurable Y) {d : ℕ → ℝ} (ho : Ordinary Y d)
+    (hd : Filter.Tendsto (fun j => (2 : ℝ) ^ j - d j) Filter.atTop (nhds 0))
+    (k : ℕ) {ε : ℝ} (hε : 0 < ε) :
+    ∃ n, ∀ j ≥ n, Forecast Y (2 ^ j) (2 ^ (j + k)) ε := by
+  induction k generalizing ε with
+  | zero =>
+    refine ⟨0, fun j _ => ⟨Prod.fst, measurable_fst, ?_⟩⟩
+    simpa [observation] using hε
+  | succ k ih =>
+    obtain ⟨n, hn⟩ := ih (half_pos hε)
+    obtain ⟨m, hm⟩ := ho (ε / 2) (1 / 2) (half_pos hε) (by norm_num)
+    obtain ⟨l, hl⟩ := Metric.tendsto_atTop.mp hd (1 / 2) (by norm_num)
+    refine ⟨n + m + l, ?_⟩
+    intro j hj
+    have h := hl (j + k) (by omega)
+    rw [Real.dist_eq, sub_zero] at h
+    have hs : Forecast Y (2 ^ (j + k)) (2 ^ (j + k) + 2 ^ (j + k)) (ε / 2) :=
+      double_forecast (d := d (j + k)) hy
+        (by simpa using (lt_of_le_of_lt (le_abs_self _) h))
+        (by simpa using hm (j + k) (by omega))
+    rw [Nat.add_succ, pow_succ, Nat.mul_two]
+    simpa only [add_halves] using (hn j (by omega)).trans hs
+
+/-- The length needed to read all the shuffled child tags. -/
+theorem forecast_128 (hy : Measurable Y) {d : ℕ → ℝ} (ho : Ordinary Y d)
+    (hd : Filter.Tendsto (fun j => (2 : ℝ) ^ j - d j) Filter.atTop (nhds 0))
+    {ε : ℝ} (hε : 0 < ε) :
+    ∃ n, ∀ j ≥ n, Forecast Y (2 ^ j) (128 * 2 ^ j) ε := by
+  obtain ⟨n, hn⟩ := forecast_dyadic hy ho hd 7 hε
+  refine ⟨n, fun j hj => ?_⟩
+  rw [show 128 * 2 ^ j = (2 : ℕ) ^ (j + 7) by rw [pow_add, Nat.mul_comm]; rfl]
+  exact hn j hj
+
 end Martin.RandomSlice.Prediction
