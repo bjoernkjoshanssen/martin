@@ -448,7 +448,7 @@ private theorem tables {f : Oracle → ℝ} (hf : Measurable f) (hb : ∀ z, |f 
   have h₀ : (0 : ℝ) ∈ K := by constructor <;> norm_num
   let a := SimpleFunc.approxOn f hf K 0 h₀
   let v := fun n z => (⟨a n z, (a n).mem_range_self z⟩ : (a n).range)
-  have mv (n) : Measurable (v n) := (a n).measurable.subtype_mk _
+  have mv (n) : Measurable (v n) := (a n).measurable.subtype_mk
   choose N t ht using fun n => exists_countableTable_error_lt (μ := fairCoin) (mv n)
     (show (0 : ℝ) < (1 / 2) ^ n by positivity)
   let F := fun n z => (tableEval (t n) z).val
@@ -467,7 +467,10 @@ private theorem tables {f : Oracle → ℝ} (hf : Measurable f) (hb : ∀ z, |f 
       have hh : Summable (fun n => fairCoin.real (E n)) :=
         Summable.of_nonneg_of_le (fun _ => measureReal_nonneg) (fun n => (ht n).le)
           (summable_geometric_of_lt_one (by norm_num : (0 : ℝ) ≤ 1 / 2) (by norm_num))
-      exact (ENNReal.summable_toReal_iff (fun n => measure_ne_top fairCoin (E n))).mp hh
+      have hsum := ENNReal.ofReal_tsum_of_nonneg (fun n => measureReal_nonneg) hh
+      simp only [measureReal_def, ENNReal.ofReal_toReal (measure_ne_top _ _)] at hsum
+      rw [← hsum]
+      exact ENNReal.ofReal_ne_top
     filter_upwards [ae_eventually_notMem hfin] with z hz
     apply (SimpleFunc.tendsto_approxOn hf h₀ (subset_closure (abs_le.mp (hb z)))).congr'
     exact hz.mono fun n hn => congrArg Subtype.val (not_not.mp hn).symm
@@ -538,5 +541,47 @@ theorem bounded_gap {f : Oracle → ℝ} (hf : Measurable f) (hb : ∀ z, |f z| 
   intro n
   obtain ⟨J, g, hg⟩ := hc n
   exact table_gap (hi n) hg
+
+/-- Section 3. The variance of each clipped gain goes to zero uniformly
+in its centre and in the length of the extension. -/
+theorem clipped_gain_variance {f : Oracle → Oracle} (hf : Measurable f)
+    (hi : TuringInvariant f) (b : Oracle) {ε : ℝ} (he : 0 < ε) :
+    ∃ n, ∀ p ≥ n, ∀ (m : ℕ) (c : ℝ),
+      variance (fun z => clip c (blockGain (fun x => f (join b x)) p m z)) < ε := by
+  have lift (T : Oracle → Oracle) (ht : Function.Involutive T)
+      (hr : ∀ z, Reduces (T z) z) (z) : Equivalent (join b z) (join b (T z)) := by
+    have hz := hr (T z)
+    rw [ht z] at hz
+    exact ⟨join_mono (reduces_refl b) hz, join_mono (reduces_refl b) (hr z)⟩
+  have hpos : 0 < ε / 32 := by positivity
+  obtain ⟨n, hn⟩ := slice_clipped_displacement hf hi b shear shear_preserves
+    (fun s => lift _ (shear_involutive s) (shear_reduces s)) hpos
+  obtain ⟨k, hk⟩ := slice_clipped_displacement hf hi b flip flip_preserves
+    (fun i => lift _ (flip_involutive i) (flip_reduces i)) hpos
+  refine ⟨max n k, ?_⟩
+  intro p hp m c
+  let Y := fun x => f (join b x)
+  let g := fun z => clip c (blockGain Y p m z)
+  have hy : Measurable Y := hf.comp (measurable_join measurable_const measurable_id)
+  have hm : Measurable g := by
+    have h := measurable_blockGain hy p m
+    unfold g clip
+    fun_prop
+  have hb (z) : |g z| ≤ 1 := by
+    unfold g clip
+    rw [abs_le]
+    exact ⟨le_max_left _ _, max_le (by norm_num) (min_le_left _ _)⟩
+  have hs : (∑ s : Move, drift g (shear s)) ≤ 4 * (ε / 32) := by
+    calc
+      _ ≤ ∑ _s : Move, ε / 32 := Finset.sum_le_sum fun s _ =>
+        (hn p (le_of_max_le_left hp) m s (shear_prefix s p) (shear_prefix s m) c).le
+      _ = _ := by simp [Move]
+  have ht : (∑ i : Fin 3, drift g (flip i)) ≤ 3 * (ε / 32) := by
+    calc
+      _ ≤ ∑ _i : Fin 3, ε / 32 := Finset.sum_le_sum fun i _ =>
+        (hk p (le_of_max_le_right hp) m i (flip_prefix i p) (flip_prefix i m) c).le
+      _ = _ := by simp
+  refine lt_of_le_of_lt (bounded_gap hm hb) ?_
+  linarith
 
 end Martin.RandomSlice.BinaryGap
