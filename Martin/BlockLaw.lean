@@ -168,7 +168,8 @@ theorem blockGain_invariance {Y T : Oracle → Oracle} (hy : Measurable Y)
   have hobs (z) : e (observation (Y ∘ T) p z) = observation Y p (T z) :=
     Prod.ext (ha z) rfl
   have hp := blockLaw_spec hy p m
-  have hq := hp.pullback (U := prefixBits m) ht e hem hei d (measurable_observation (hy.comp ht.measurable) p)
+  have hq := hp.pullback (U := prefixBits m) ht e hem hei d
+    (measurable_observation (hy.comp ht.measurable) p)
     hobs hd
   let r := fun w : Word p => fun i : Fin n => w (Fin.castLE hnp i)
   have h := hn (prefixBits p) r (measurable_of_finite r) (fun _ => rfl)

@@ -115,7 +115,10 @@ theorem primrec_scale (a : Fin 2) : Primrec (scale a) :=
 theorem primrec_move (a : Fin 2) (b : Bool) : Primrec (move a b) := by
   have hp := primrec_scale a
   have hq := Primrec.nat_add.comp hp hp
-  have hd : Primrec (fun i => offset b (scale a i)) := by cases b; exact hp; exact hq
+  have hd : Primrec (fun i => offset b (scale a i)) := by
+    cases b
+    · exact hp
+    · exact hq
   exact Primrec.ite (Primrec.nat_lt.comp Primrec.id hp) Primrec.id
     (Primrec.ite (Primrec.nat_lt.comp Primrec.id hq) (Primrec.nat_add.comp Primrec.id hd)
       (Primrec.ite (Primrec.nat_lt.comp Primrec.id (Primrec.nat_add.comp hp hd)) Primrec.id
@@ -134,6 +137,93 @@ theorem equiv (a : Fin 2) (b : Bool) (z : Oracle) : Equivalent z (transform a b 
   have he : transform a b (transform a b z) = z := by
     funext i
     exact congrArg z (move_inv a b i)
-  exact ⟨he ▸ h (transform a b z), h z⟩
+  have hr := h (transform a b z)
+  rw [he] at hr
+  exact ⟨hr, h z⟩
+
+/-- A transformed prefix may differ by an arbitrary relabelling of
+the finite alphabet. The known prefix is allowed its own relabelling. -/
+def Reads (T : Oracle → Oracle) (p : ℕ) (V : Oracle → Word (p + p)) : Prop :=
+  PermutesPrefix T p ∧
+    ∃ d : Word (p + p) ≃ Word (p + p), ∀ z, d (V z) = prefixBits (p + p) (T z)
+
+private theorem relabel {a p} (hp : stage a p) (b : Bool) (n : ℕ) (hn : p ≤ n) :
+    ∃ d : Word n ≃ Word n, ∀ (w : Word n) (i : Fin n),
+      d w i = if h : i.val < p then w ⟨move a b i, (move_lt hp b h).trans_le hn⟩ else w i := by
+  let e := fun i : Fin n => if h : i.val < p then
+    (⟨move a b i, (move_lt hp b h).trans_le hn⟩ : Fin n) else i
+  have inv : Function.Involutive e := by
+    intro i
+    by_cases h : i.val < p
+    · apply Fin.ext
+      have h₁ : (e i).val = move a b i := by simp [e, h]
+      have h₂ : (e i).val < p := by rw [h₁]; exact move_lt hp b h
+      have h₃ : (e (e i)).val = move a b (e i) := by
+        change (if h : (e i).val < p then
+          (⟨move a b (e i), (move_lt hp b h).trans_le hn⟩ : Fin n) else e i).val = _
+        rw [dif_pos h₂]
+      rw [h₃, h₁, move_inv a b i]
+    · have he : e i = i := by simp [e, h]
+      rw [he, he]
+  let d := fun w : Word n => w ∘ e
+  have hd : Function.Involutive d := fun w => funext fun i => congrArg w (inv i)
+  refine ⟨⟨d, d, hd, hd⟩, ?_⟩
+  intro w i
+  change w (e i) = _
+  unfold e
+  split <;> rfl
+
+theorem reads_target {a p} (hp : stage a p) (b : Bool) :
+    Reads (transform a b) p (target p b) := by
+  constructor
+  · obtain ⟨e, he⟩ := relabel hp b p le_rfl
+    refine ⟨e, fun z => ?_⟩
+    funext i
+    rw [he, dif_pos i.isLt]
+    rfl
+  · obtain ⟨d, hd⟩ := relabel hp b (p + p) (by omega)
+    refine ⟨d, fun z => ?_⟩
+    funext i
+    rw [hd]
+    by_cases h : i.val < p
+    · rw [dif_pos h]
+      simp [target, project, move_lt hp b h, prefixBits, transform, reindex]
+    · have hi := i.isLt
+      have he : scale a i = p := scale_eq hp (by omega) (by omega)
+      rw [dif_neg h]
+      cases b <;> simp [target, project, h, prefixBits, transform, reindex,
+        move, he, exchange, hi, offset]
+
+/-- A uniform comparison for every finite word read by a fixed map. -/
+theorem read_comparison {Y T : Oracle → Oracle} (hy : Measurable Y)
+    (ht : MeasurePreserving T fairCoin fairCoin)
+    (hr : ∀ z, Equivalent (Y z) (Y (T z))) {η δ : ℝ} (he : 0 < η) (hd : 0 < δ) :
+    ∃ n, ∀ p ≥ n, ∀ V : Oracle → Word (p + p), Measurable V → Reads T p V →
+      fairCoin.real {z | δ ≤
+        |bits p (mass fairCoin (observation Y p) V (observation Y p z) (V z)) -
+          bits p (actual Y p (T z))|} < η := by
+  obtain ⟨n, hn⟩ := change_of_conditioning_log (μ := fairCoin) hy
+    (hy.comp ht.measurable) hr he hd
+  refine ⟨n, ?_⟩
+  rintro p hnp V hv ⟨⟨a, ha⟩, d, hV⟩
+  let e := Equiv.prodCongr a (Equiv.refl Oracle)
+  have hem : Measurable e :=
+    ((measurable_of_finite a).comp measurable_fst).prodMk measurable_snd
+  have hei : Measurable e.symm :=
+    ((measurable_of_finite a.symm).comp measurable_fst).prodMk measurable_snd
+  have hobs (z) : e (observation (Y ∘ T) p z) = observation Y p (T z) :=
+    Prod.ext (ha z) rfl
+  have hp := law_mass (μ := fairCoin) (measurable_observation hy p) hv
+  have hq := (blockLaw_spec hy p (p + p)).pullback (U := V) ht e hem hei d
+    (measurable_observation (hy.comp ht.measurable) p) hobs hV
+  let r := fun w : Word p => fun i : Fin n => w (Fin.castLE hnp i)
+  have h := hn (prefixBits p) r (measurable_of_finite r) (fun _ => rfl) V _ _ hp hq
+  refine lt_of_le_of_lt (measureReal_mono ?_) h
+  intro z hz
+  change δ ≤ |Real.log (mass fairCoin (observation Y p) V (observation Y p z) (V z)) /
+    Real.log 2 - Real.log (blockLaw Y p (p + p) (e (observation (Y ∘ T) p z)) (d (V z))) /
+    Real.log 2|
+  rw [hobs, hV]
+  simpa only [Set.mem_ofPred_eq, bits, actual, add_sub_add_left_eq_sub] using hz
 
 end Martin.RandomSlice.Blocks
