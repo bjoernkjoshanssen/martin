@@ -5,6 +5,9 @@ public import Mathlib.Data.Fintype.BigOperators
 public import Mathlib.Data.Fintype.Powerset
 public import Mathlib.Algebra.Order.BigOperators.Group.Finset
 public import Mathlib.Tactic.Ring
+public import Mathlib.Data.Nat.Choose.Bounds
+public import Mathlib.Order.Interval.Finset.Nat
+public import Mathlib.Tactic.ByContra
 
 /-!
 # Counting prefix collisions for Section 5
@@ -109,5 +112,145 @@ theorem hits_bound {A R L : Finset (Y × Z)} {B : ℕ}
         Nat.mul_le_mul_right _ hstep
       _ = (hits R L).card * B ^ L.card * (B * (R.card * Fintype.card Z)) := by ring
       _ ≤ _ := Nat.mul_le_mul (ih sub hdis) hB
+
+
+/-- A permutation is bad if it loses more than a 1/e fraction of A. -/
+def bad (A : Finset (Y × Z)) (e : ℕ) : Finset (Equiv.Perm (Y × Z)) :=
+  univ.filter fun σ => A.card < e * (A.card - (A.image fun i => (σ i).1).card)
+
+private theorem representatives (A : Finset (Y × Z)) (σ : Equiv.Perm (Y × Z)) :
+    ∃ R ∈ A.powerset, R.card ≤ (A.image fun i => (σ i).1).card ∧ σ ∈ hits R (A \ R) := by
+  classical
+  rcases A.eq_empty_or_nonempty with h | ⟨a, _⟩
+  · subst A
+    exact ⟨∅, by simp, by simp, by simp [mem_hits]⟩
+  let q := fun i => (σ i).1
+  let pick (y : Y) := if h : ∃ i ∈ A, q i = y then h.choose else a
+  have spec (y : Y) (hy : y ∈ A.image q) : pick y ∈ A ∧ q (pick y) = y := by
+    have h := mem_image.mp hy
+    simp only [pick, dif_pos h]
+    exact h.choose_spec
+  refine ⟨(A.image q).image pick, mem_powerset.mpr ?_, card_image_le, mem_hits.mpr ?_⟩
+  · intro i hi
+    obtain ⟨y, hy, rfl⟩ := mem_image.mp hi
+    exact (spec y hy).1
+  · intro i hi
+    have hm := mem_image_of_mem q (mem_sdiff.mp hi).1
+    exact ⟨pick (q i), mem_image_of_mem pick hm, (spec _ hm).2.symm⟩
+
+private theorem union_bound {α β : Type} [DecidableEq β] {S : Finset α} {F : α → Finset β}
+    {E : Finset β} {C T : ℕ} (h : E ⊆ S.biUnion F)
+    (hb : ∀ a ∈ S, (F a).card * C ≤ T) : E.card * C ≤ S.card * T := by
+  calc
+    _ ≤ (∑ a ∈ S, (F a).card) * C :=
+      Nat.mul_le_mul_right _ ((card_le_card h).trans card_biUnion_le)
+    _ = ∑ a ∈ S, (F a).card * C := sum_mul ..
+    _ ≤ ∑ _a ∈ S, T := sum_le_sum hb
+    _ = _ := by simp
+
+/-- Union bound over sets of representatives. The proportion of bad
+permutations is at most (2/M)^|A|, expressed without division. -/
+theorem bad_bound (A : Finset (Y × Z)) {e M : ℕ} (hm : 0 < M)
+    (hp : 0 < Aᶜ.card) (hb : M ^ e * (A.card * Fintype.card Z) ≤ Aᶜ.card) :
+    (bad A e).card * M ^ A.card ≤ 2 ^ A.card * Fintype.card (Equiv.Perm (Y × Z)) := by
+  classical
+  let S := A.powerset.filter fun R => A.card < e * (A \ R).card
+  have cover : bad A e ⊆ S.biUnion (fun R => hits R (A \ R)) := by
+    intro σ hσ
+    obtain ⟨R, hr, hsize, hhit⟩ := representatives A σ
+    refine mem_biUnion.mpr ⟨R, mem_filter.mpr ⟨hr, ?_⟩, hhit⟩
+    rw [card_sdiff_of_subset (mem_powerset.mp hr)]
+    exact lt_of_lt_of_le (mem_filter.mp hσ).2 (Nat.mul_le_mul_left e (by omega))
+  have hs : S.card ≤ 2 ^ A.card := by
+    rw [← card_powerset]
+    exact card_filter_le _ _
+  refine le_trans (union_bound cover ?_) (Nat.mul_le_mul_right _ hs)
+  intro R hR
+  obtain ⟨hr, hlt⟩ := mem_filter.mp hR
+  have he : M ^ A.card ≤ (M ^ e) ^ (A \ R).card := by
+    rw [← pow_mul]
+    exact Nat.pow_le_pow_right hm hlt.le
+  exact (Nat.mul_le_mul_left _ he).trans
+    (hits_bound (mem_powerset.mp hr) sdiff_subset
+      (Finset.disjoint_left.mpr fun _ h => (mem_sdiff.mp h).2) hp hb)
+
+
+private theorem amplify {b T M D N k : ℕ} (hk : 1 ≤ k) (hn : 0 < N)
+    (hs : b * M ^ k ≤ 2 ^ k * T) (hD : 2 ^ D * N ^ 3 ≤ M ^ D) :
+    b ^ D * (N ^ k * N ^ 2) ≤ T ^ D := by
+  have h : N ^ k * N ^ 2 ≤ (N ^ 3) ^ k := by
+    rw [← pow_add, ← pow_mul]
+    exact Nat.pow_le_pow_right hn (by omega)
+  apply Nat.le_of_mul_le_mul_right _ (show 0 < (2 ^ D) ^ k from Nat.pow_pos (Nat.pow_pos (by decide)))
+  calc
+    _ ≤ b ^ D * (N ^ 3) ^ k * (2 ^ D) ^ k :=
+      Nat.mul_le_mul_right _ (Nat.mul_le_mul_left _ h)
+    _ = b ^ D * (2 ^ D * N ^ 3) ^ k := by rw [mul_pow]; ring
+    _ ≤ b ^ D * (M ^ D) ^ k := Nat.mul_le_mul_left _ (Nat.pow_le_pow_left hD k)
+    _ = (b * M ^ k) ^ D := by rw [mul_pow, ← pow_mul, ← pow_mul, Nat.mul_comm D k]
+    _ ≤ (2 ^ k * T) ^ D := Nat.pow_le_pow_left hs D
+    _ = _ := by rw [mul_pow, ← pow_mul, ← pow_mul, Nat.mul_comm D k, Nat.mul_comm]
+
+/-- One fixed family works for every set of size at most K. The choice of
+which member has a large image may depend on the set. -/
+theorem exists_family {e M D K : ℕ} (hm : 0 < M) (hd : 0 < D)
+    (hK : K < Fintype.card (Y × Z))
+    (hb : M ^ e * (K * Fintype.card Z) ≤ Fintype.card (Y × Z) - K)
+    (hD : 2 ^ D * Fintype.card (Y × Z) ^ 3 ≤ M ^ D) :
+    ∃ π : Fin D → Equiv.Perm (Y × Z), ∀ A : Finset (Y × Z), A.card ≤ K →
+      ∃ s, e * (A.card - (A.image fun i => (π s i).1).card) ≤ A.card := by
+  classical
+  let N := Fintype.card (Y × Z)
+  let T := Fintype.card (Equiv.Perm (Y × Z))
+  let fail := fun A : Finset (Y × Z) => Fintype.piFinset fun _ : Fin D => bad A e
+  let sets := fun k => (univ : Finset (Y × Z)).powersetCard k
+  let level := fun k => (sets k).biUnion fail
+  have hn : 0 < N := Nat.zero_lt_of_lt hK
+  have level_bound (k : ℕ) (hk : k ∈ Icc 1 K) : (level k).card * N ^ 2 ≤ T ^ D := by
+    obtain ⟨h1, h2⟩ := mem_Icc.mp hk
+    have hsets : (sets k).card ≤ N ^ k := by
+      unfold sets
+      rw [card_powersetCard, card_univ]
+      exact Nat.choose_le_pow _ _
+    apply Nat.le_of_mul_le_mul_right _ (show 0 < N ^ k from Nat.pow_pos hn)
+    rw [mul_assoc, Nat.mul_comm (N ^ 2), Nat.mul_comm (T ^ D)]
+    refine le_trans (union_bound (S := sets k) (F := fail) (Subset.refl _) ?_)
+      (Nat.mul_le_mul_right _ hsets)
+    intro A ha
+    have heq := (mem_powersetCard.mp ha).2
+    have hp : 0 < Aᶜ.card := by rw [card_compl, heq]; omega
+    have hc : M ^ e * (A.card * Fintype.card Z) ≤ Aᶜ.card := by
+      rw [card_compl, heq]
+      exact (Nat.mul_le_mul_left _ (Nat.mul_le_mul_right _ h2)).trans (hb.trans (by omega))
+    have ha' := bad_bound A hm hp hc
+    rw [heq] at ha'
+    unfold fail
+    rw [Fintype.card_piFinset_const]
+    exact amplify h1 hn ha' hD
+  let E := (Icc 1 K).biUnion level
+  have hu : E.card * N ^ 2 ≤ K * T ^ D := by
+    have hu' := union_bound (E := E) (S := Icc 1 K) (F := level) (Subset.refl _) level_bound
+    simpa [Nat.card_Icc] using hu'
+  have ht : 0 < T := Fintype.card_pos
+  have hlt : E.card < (univ : Finset (Fin D → Equiv.Perm (Y × Z))).card := by
+    rw [card_univ, Fintype.card_fun, Fintype.card_fin]
+    change E.card < T ^ D
+    have hkn : K < N ^ 2 := lt_of_lt_of_le hK (by
+      change N ≤ N ^ 2
+      simpa using (Nat.pow_le_pow_right hn (by decide : 1 ≤ 2)))
+    by_contra! h
+    have hh := (Nat.mul_le_mul_right (N ^ 2) h).trans hu
+    rw [Nat.mul_comm (T ^ D)] at hh
+    exact hkn.not_ge (Nat.le_of_mul_le_mul_right hh (Nat.pow_pos ht))
+  obtain ⟨π, _, hπ⟩ := exists_mem_notMem_of_card_lt_card hlt
+  refine ⟨π, ?_⟩
+  intro A ha
+  by_cases h0 : A.card = 0
+  · exact ⟨⟨0, hd⟩, by simp [h0]⟩
+  by_contra! h
+  apply hπ
+  refine mem_biUnion.mpr ⟨A.card, mem_Icc.mpr ⟨by omega, ha⟩, ?_⟩
+  refine mem_biUnion.mpr ⟨A, mem_powersetCard.mpr ⟨subset_univ _, rfl⟩, ?_⟩
+  exact Fintype.mem_piFinset.mpr fun i => mem_filter.mpr ⟨mem_univ _, h i⟩
 
 end Martin.RandomSlice.Expansion

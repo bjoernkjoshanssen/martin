@@ -112,3 +112,5 @@ import Martin
 #print axioms Martin.RandomSlice.Blocks.gain_regimes
 #check Martin.RandomSlice.Blocks.gain_regimes
 #print axioms Martin.RandomSlice.Expansion.hits_bound
+#print axioms Martin.RandomSlice.Expansion.bad_bound
+#print axioms Martin.RandomSlice.Expansion.exists_family
