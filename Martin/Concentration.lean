@@ -418,6 +418,58 @@ theorem product_tail {Y : Oracle → Oracle} (hy : Measurable Y) (p : ℕ)
     (fun _ => measurableSet_eq_fun measurable_const measurable_fst)
     (fun _ => rfl) (fun x => identify p x.1) ht
 
-end Blocks
+/-- The projected words still need their own concentration argument.
+The hypothesis is restricted to dyadic lengths. -/
+def Projected (Y : Oracle → Oracle) (d : ℕ → ℝ) : Prop :=
+  ∀ η δ : ℝ, 0 < η → 0 < δ → ∃ n, ∀ j ≥ n, ∀ b : Bool,
+    fairCoin.real {z | δ ≤ |bits (2 ^ j) (predicted Y (2 ^ j) b z) - d j|} < η
 
+/-- With concentration for the two moved blocks, the ordinary gain
+centres either vanish or eventually grow at least linearly in length. -/
+theorem regimes {f : Oracle → Oracle} (hf : Measurable f) (hi : TuringInvariant f)
+    (b : Oracle) :
+    ∃ d : ℕ → ℝ, (∀ j, d j ∈ Set.Icc 0 (2 ^ j : ℝ)) ∧
+      (∀ η δ : ℝ, 0 < η → 0 < δ → ∃ n, ∀ j ≥ n,
+        fairCoin.real {z | δ ≤ |bits (2 ^ j) (actual (fun x => f (join b x)) (2 ^ j) z) -
+          d j|} < η) ∧
+      (Projected (fun x => f (join b x)) d →
+        Filter.Tendsto d Filter.atTop (nhds (0 : ℝ)) ∨
+          ∃ c : ℝ, 0 < c ∧ ∃ n, ∀ j ≥ n, c * 2 ^ j ≤ d j) := by
+  let Y := fun x => f (join b x)
+  have hy : Measurable Y := hf.comp (measurable_join measurable_const measurable_id)
+  obtain ⟨D, hd, hc⟩ := block_concentration hf hi b
+  let d := fun j : ℕ => D (2 ^ j) (2 ^ j)
+  have hbase : ∀ η δ : ℝ, 0 < η → 0 < δ → ∃ n, ∀ j ≥ n,
+      fairCoin.real {z | δ ≤ |bits (2 ^ j) (actual Y (2 ^ j) z) - d j|} < η := by
+    intro η δ hη hδ
+    obtain ⟨n, hn⟩ := hc η δ hη hδ
+    refine ⟨n, ?_⟩
+    intro j hj
+    have hj' : j < (2 : ℕ) ^ j := by
+      clear hj
+      induction j with
+      | zero => norm_num
+      | succ j ih => rw [pow_succ]; omega
+    have h := hn (2 ^ j) (hj.trans hj'.le) (2 ^ j)
+    simpa only [blockGain, Nat.add_sub_cancel_left, Nat.cast_pow, Nat.cast_ofNat,
+      bits, actual, Y, d] using h
+  refine ⟨d, fun j => by simpa [d] using hd (2 ^ j) (2 ^ j), hbase, ?_⟩
+  intro hmove
+  refine two_prediction_dichotomy (μ := fairCoin)
+    (fun j => actual Y (2 ^ j + 2 ^ j))
+    (fun j => predicted Y (2 ^ j) false) (fun j => predicted Y (2 ^ j) true)
+    d (fun j => (hd (2 ^ j) (2 ^ j)).1) (fun j => (target_law hy (2 ^ j) false).realized_pos)
+    (fun j => (target_law hy (2 ^ j) true).realized_pos) (fun j => product_tail hy (2 ^ j)) ?_
+  intro η δ hη hδ
+  obtain ⟨n, hn⟩ := hbase η δ hη hδ
+  obtain ⟨m, hm⟩ := hmove η δ hη hδ
+  refine ⟨max n m, ?_⟩
+  intro j hj
+  refine ⟨?_, hm j (le_of_max_le_right hj) false, hm j (le_of_max_le_right hj) true⟩
+  have h := hn (j + 1) (by omega)
+  rw [show (2 : ℝ) ^ (j + 1) = 2 * 2 ^ j by ring,
+    show (2 : ℕ) ^ (j + 1) = 2 ^ j + 2 ^ j by ring] at h
+  exact h
+
+end Blocks
 end Martin.RandomSlice
