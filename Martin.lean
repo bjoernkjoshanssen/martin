@@ -12,6 +12,7 @@ public import Martin.RandomSlice
 public import Martin.Recovery
 public import Martin.ShuffleRecovery
 public import Martin.DenseCoding
+public import Martin.Conditioning
 public import Martin.MeasurableCountableToOne
 public import Martin.MeasurableBinaryDeterminacy
 
