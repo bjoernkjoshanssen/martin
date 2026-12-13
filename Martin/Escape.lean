@@ -150,10 +150,10 @@ theorem test_mean {X I : Type} [MeasurableSpace X] [Fintype I]
     by_cases hv : V z = j
     · by_cases ha : A z ∈ D j
       · have hE : z ∈ E := by change A z ∈ D (V z); rwa [hv]
-        simp [residual, hv, ha, flag, hE]
+        simp [Conditioning.residual, hv, ha, flag, hE]
       · have hE : z ∉ E := by change A z ∉ D (V z); rwa [hv]
-        simp [residual, hv, ha, flag, hE]
-    · by_cases ha : A z ∈ D j <;> simp [residual, hv, ha]
+        simp [Conditioning.residual, hv, ha, flag, hE]
+    · by_cases ha : A z ∈ D j <;> simp [Conditioning.residual, hv, ha]
   rw [heq]
   refine ⟨hi.add hflag, ?_⟩
   rw [integral_add hi hflag, hz]
@@ -175,11 +175,13 @@ private theorem coeff_bound {m : ℕ} {P χ : Word m → ℝ} (hn : ∀ w, 0 ≤
   have ha (w) : 0 ≤ a w := by unfold a; split <;> have := hn w <;> positivity
   have hb (w) : 0 ≤ b w := add_nonneg (by positivity) (hn w)
   have point (w) : (Real.sqrt (P w / 2 ^ m) * χ w) ^ 2 ≤ a w * b w := by
-    rw [mul_pow, hs, mul_one, Real.sq_sqrt (div_nonneg (hn _) (by positivity)), show P w / 2 ^ m = P w * (1 / 2 ^ m) by ring]
+    rw [mul_pow, hs, mul_one, Real.sq_sqrt (div_nonneg (hn _) (by positivity)),
+      show P w / 2 ^ m = P w * (1 / 2 ^ m) by ring]
     unfold a b
     split
     · exact mul_le_mul (le_add_of_nonneg_right (mul_nonneg hτ.le (hn _)))
-        (le_add_of_nonneg_right (hn _)) (by positivity) (add_nonneg (hn _) (mul_nonneg hτ.le (hn _)))
+        (le_add_of_nonneg_right (hn _)) (by positivity)
+          (add_nonneg (hn _) (mul_nonneg hτ.le (hn _)))
     · rename_i h
       have hl : 1 / (2 : ℝ) ^ m ≤ τ * P w := by
         rw [← div_le_iff₀' hτ, div_right_comm]
@@ -192,7 +194,7 @@ private theorem coeff_bound {m : ℕ} {P χ : Word m → ℝ} (hn : ∀ w, 0 ≤
     unfold b
     rw [Finset.sum_add_distrib, ht]
     simp [Word]
-    <;> ring
+    ring
   rw [hsum] at h
   unfold a at h
   rw [Finset.sum_add_distrib, ← Finset.mul_sum, ht, mul_one] at h
@@ -223,7 +225,7 @@ theorem coeff_escape (hy : Measurable Y) (ha : ∀ y, fairCoin {z | Y z = y} = 0
     ((hb.add (integrable_const τ)).mul_const 2) ?_) ?_
   · filter_upwards with z
     change coeff (P (A z)) χ ^ 2 ≤ (B z + τ) * 2
-    simpa only [B, D, Set.indicator, Set.mem_setOf_eq] using
+    simpa only [B, D, Set.indicator, Set.mem_ofPred_eq] using
       coeff_bound (hp.nonneg (A z)) (hp.total (A z)) hs hτ
   · change (∫ z, (B z + τ) * 2 ∂fairCoin) < ε
     rw [integral_mul_const, integral_add hb (integrable_const _), integral_const]
