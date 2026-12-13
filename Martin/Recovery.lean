@@ -89,7 +89,8 @@ theorem array_dichotomy (b : Oracle) (R : Oracle → Oracle → Oracle)
     · unfold typical at h
       exact h.mono fun w hw => Or.inr (hw.trans ((hs u v).trans hau))
   have across := (ae_ae_comm (p := fun u w => good u ∨ same u w)
-    ((measurable_fst mg).union (measurable_equiv hm (show Measurable (fun _ : Oracle × Oracle => a) from measurable_const)))).mp common
+    ((measurable_fst mg).union (measurable_equiv hm
+      (show Measurable (fun _ : Oracle × Oracle => a) from measurable_const)))).mp common
   have noneGood : ∀ᵐ w ∂fairCoin, ¬ good w := by
     filter_upwards [across, ae_not_reduces a] with w hw hn
     intro hgood
@@ -131,5 +132,23 @@ theorem dichotomy_of_baseAlternative {f : Oracle → Oracle} (hf : Measurable f)
       (measurable_equiv (hf.comp hj) measurable_const) ha⟩
   · exact Or.inr (transfer (fun z => Reduces (join b z) (f (join b z)))
       (reduces_measurable _ _ hj (hf.comp hj)) h)
+
+/-- Recovering just the base on nonconstant slices is equivalent to
+recovering the entire input, when quantified over all bases. -/
+theorem dichotomy_iff_baseAlternative {f : Oracle → Oracle} (hf : Measurable f)
+    (hi : TuringInvariant f) : Dichotomy f ↔ BaseAlternative f := by
+  refine ⟨?_, dichotomy_of_baseAlternative hf hi⟩
+  intro hd b
+  exact (hd b).imp_right fun h =>
+    h.mono fun z hz => reduces_trans (reduces_join_left b z) hz
+
+/-- Sections 8 and 9 combined, conditional on the analytic base alternative. -/
+theorem partOne_iff_stable_case_of_baseAlternative
+    (hb : ∀ g : Oracle → Oracle, Measurable g → TuringInvariant g → BaseAlternative g) :
+    (∀ g : Oracle → Oracle, Measurable g → TuringInvariant g →
+      AboveIdentityOnCone g ∨ ConstantOnCone g) ↔
+    (∀ g : Oracle → Oracle, Measurable g → TuringInvariant g →
+      (∀ b, Stable g b) → ConstantOnCone g) :=
+  partOne_iff_stable_case fun g hg hi => dichotomy_of_baseAlternative hg hi (hb g hg hi)
 
 end Martin.RandomSlice
