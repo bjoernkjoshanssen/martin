@@ -323,13 +323,14 @@ private theorem clip_integral_le {F G : Oracle → ℝ} (hf : Measurable F) (hg 
 /-- The squared displacement estimate for any fixed finite family of
 prefix permutations preserving the input degree over the base. -/
 theorem slice_clipped_displacement {f : Oracle → Oracle} (hf : Measurable f)
-    (hi : TuringInvariant f) (b : Oracle) {ι : Type} [Fintype ι]
+    (hi : TuringInvariant f) (b : Oracle) {ι : Type} [Finite ι]
     (T : ι → Oracle → Oracle) (ht : ∀ i, MeasurePreserving (T i) fairCoin fairCoin)
     (hr : ∀ i z, Equivalent (join b z) (join b (T i z)))
     {ε : ℝ} (he : 0 < ε) :
     ∃ n, ∀ p ≥ n, ∀ m i, PermutesPrefix (T i) p → PermutesPrefix (T i) m →
       ∀ c : ℝ, let H := blockGain (fun z => f (join b z)) p m;
         (∫ z, (clip c (H z) - clip c (H (T i z))) ^ 2 ∂fairCoin) < ε := by
+  letI := Fintype.ofFinite ι
   let Y := fun z => f (join b z)
   have hy : Measurable Y := hf.comp (measurable_join measurable_const measurable_id)
   let τ := Real.sqrt (ε / 2)
