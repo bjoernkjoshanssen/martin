@@ -10,6 +10,7 @@ public import Martin.BorelCountableToOne
 public import Martin.Main
 public import Martin.RandomSlice
 public import Martin.Recovery
+public import Martin.ShuffleRecovery
 public import Martin.MeasurableCountableToOne
 public import Martin.MeasurableBinaryDeterminacy
 
