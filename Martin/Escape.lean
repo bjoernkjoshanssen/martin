@@ -122,4 +122,113 @@ theorem mass_escape (hy : Measurable Y) (ha : ∀ y, fairCoin {z | Y z = y} = 0)
   · exact Or.inr ⟨h', hz⟩
   · exact Or.inl h'
 
+
+/-- The expected mass of an observation-dependent test is its actual
+success probability. This is the equality behind the earlier test bound. -/
+theorem test_mean {X I : Type} [MeasurableSpace X] [Fintype I]
+    {A : Oracle → X} {V : Oracle → I} {P : X → I → ℝ} (hp : Law fairCoin A V P)
+    (D : I → Set X) (hm : ∀ j, MeasurableSet (D j)) :
+    Integrable (fun z => ∑ j, (D j).indicator (fun _ => P (A z) j) (A z)) fairCoin ∧
+    (∫ z, ∑ j, (D j).indicator (fun _ => P (A z) j) (A z) ∂fairCoin) =
+      fairCoin.real {z | A z ∈ D (V z)} := by
+  classical
+  let E := {z | A z ∈ D (V z)}
+  have he : MeasurableSet E := by
+    have heq : E = ⋃ j, {z | V z = j} ∩ A ⁻¹' D j := by ext z; simp [E]
+    rw [heq]
+    exact MeasurableSet.iUnion fun j => (hp.outcomes j).inter (hp.observation (hm j))
+  obtain ⟨hi, hz⟩ := hp.test D hm
+  let flag := E.indicator (fun _ => (1 : ℝ))
+  have hflag : Integrable flag fairCoin := (integrable_const _).indicator he
+  have heq : (fun z => ∑ j, (D j).indicator (fun _ => P (A z) j) (A z)) =
+      fun z => score P D (A z) (V z) + flag z := by
+    funext z
+    have hf : flag z = ∑ j : I, if V z = j then flag z else 0 := by simp
+    rw [hf, score, ← Finset.sum_add_distrib]
+    apply Finset.sum_congr rfl
+    intro j _
+    by_cases hv : V z = j
+    · by_cases ha : A z ∈ D j
+      · have hE : z ∈ E := by change A z ∈ D (V z); rwa [hv]
+        simp [residual, hv, ha, flag, hE]
+      · have hE : z ∉ E := by change A z ∉ D (V z); rwa [hv]
+        simp [residual, hv, ha, flag, hE]
+    · by_cases ha : A z ∈ D j <;> simp [residual, hv, ha]
+  rw [heq]
+  refine ⟨hi.add hflag, ?_⟩
+  rw [integral_add hi hflag, hz]
+  unfold flag
+  rw [integral_indicator_const _ he]
+  simp [E]
+
+/-- A coefficient against any sign pattern. For Walsh signs this is the
+Fourier coefficient of the square root of the density relative to fair coin. -/
+noncomputable def coeff {m : ℕ} (P : Word m → ℝ) (χ : Word m → ℝ) :=
+  ∑ w, Real.sqrt (P w / 2 ^ m) * χ w
+
+private theorem coeff_bound {m : ℕ} {P χ : Word m → ℝ} (hn : ∀ w, 0 ≤ P w)
+    (ht : ∑ w, P w = 1) (hs : ∀ w, χ w ^ 2 = 1) {τ : ℝ} (hτ : 0 < τ) :
+    coeff P χ ^ 2 ≤
+      ((∑ w, if P w ≤ (1 / τ) / 2 ^ m then P w else 0) + τ) * 2 := by
+  let a := fun w => (if P w ≤ (1 / τ) / 2 ^ m then P w else 0) + τ * P w
+  let b := fun w => 1 / (2 : ℝ) ^ m + P w
+  have ha (w) : 0 ≤ a w := by unfold a; split <;> have := hn w <;> positivity
+  have hb (w) : 0 ≤ b w := add_nonneg (by positivity) (hn w)
+  have point (w) : (Real.sqrt (P w / 2 ^ m) * χ w) ^ 2 ≤ a w * b w := by
+    rw [mul_pow, hs, mul_one, Real.sq_sqrt (div_nonneg (hn _) (by positivity)), show P w / 2 ^ m = P w * (1 / 2 ^ m) by ring]
+    unfold a b
+    split
+    · exact mul_le_mul (le_add_of_nonneg_right (mul_nonneg hτ.le (hn _)))
+        (le_add_of_nonneg_right (hn _)) (by positivity) (add_nonneg (hn _) (mul_nonneg hτ.le (hn _)))
+    · rename_i h
+      have hl : 1 / (2 : ℝ) ^ m ≤ τ * P w := by
+        rw [← div_le_iff₀' hτ, div_right_comm]
+        exact le_of_not_ge h
+      rw [zero_add, mul_comm (P w)]
+      exact mul_le_mul hl (le_add_of_nonneg_left (by positivity)) (hn _) (mul_nonneg hτ.le (hn _))
+  have h := Finset.sum_sq_le_sum_mul_sum_of_sq_le_mul Finset.univ
+    (fun w _ => ha w) (fun w _ => hb w) (fun w _ => point w)
+  have hsum : ∑ w, b w = 2 := by
+    unfold b
+    rw [Finset.sum_add_distrib, ht]
+    simp [Word]
+    <;> ring
+  rw [hsum] at h
+  unfold a at h
+  rw [Finset.sum_add_distrib, ← Finset.mul_sum, ht, mul_one] at h
+  exact h
+
+/-- Escape is uniform in the sign pattern, even when the signs vary
+with the word length. No regular conditional law on the infinite fibre
+or measurable selection of a small clopen cover is required. -/
+theorem coeff_escape (hy : Measurable Y) (ha : ∀ y, fairCoin {z | Y z = y} = 0)
+    {ε : ℝ} (he : 0 < ε) :
+    ∃ N, ∀ m ≥ N, ∀ r (χ : Word m → ℝ), (∀ w, χ w ^ 2 = 1) →
+      (∫ z, coeff (blockLaw Y r m (observation Y r z)) χ ^ 2 ∂fairCoin) < ε := by
+  let τ := ε / 4
+  have hτ : 0 < τ := by unfold τ; positivity
+  obtain ⟨N, hn⟩ := mass_escape hy ha (one_div_pos.mpr hτ) hτ
+  refine ⟨N, fun m hm r χ hs => ?_⟩
+  let P := blockLaw Y r m
+  let A := observation Y r
+  let D := fun w => {x | P x w ≤ (1 / τ) / 2 ^ m}
+  have hp : Law fairCoin A (prefixBits m) P := blockLaw_spec hy r m
+  obtain ⟨hi, heq⟩ := test_mean hp D
+    (fun w => measurableSet_le (hp.measurable w) measurable_const)
+  let B := fun z => ∑ w, (D w).indicator (fun _ => P (A z) w) (A z)
+  have hB : (∫ z, B z ∂fairCoin) < τ := heq.trans_lt (hn m hm r)
+  have hb : Integrable B fairCoin := hi
+  refine lt_of_le_of_lt (integral_mono_of_nonneg
+    (Filter.Eventually.of_forall fun _ => sq_nonneg _)
+    ((hb.add (integrable_const τ)).mul_const 2) ?_) ?_
+  · filter_upwards with z
+    change coeff (P (A z)) χ ^ 2 ≤ (B z + τ) * 2
+    simpa only [B, D, Set.indicator, Set.mem_setOf_eq] using
+      coeff_bound (hp.nonneg (A z)) (hp.total (A z)) hs hτ
+  · change (∫ z, (B z + τ) * 2 ∂fairCoin) < ε
+    rw [integral_mul_const, integral_add hb (integrable_const _), integral_const]
+    simp only [probReal_univ, one_smul]
+    unfold τ at *
+    linarith
+
 end Martin.RandomSlice.Escape
