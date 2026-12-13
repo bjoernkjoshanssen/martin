@@ -1,6 +1,7 @@
 module
 
 public import Martin.Expansion
+public import Mathlib.Data.List.OfFn
 public import Mathlib.Computability.Primrec.List
 
 /-!
@@ -30,6 +31,7 @@ theorem pr_tuples : Primrec₂ (@tuples α) := by
       (list_cons.comp (snd.comp fst) snd).to₂).to₂).to₂
   exact nat_rec (const [[]]) step
 
+omit [Primcodable α] in
 theorem mem_tuples {L w : List α} {n : ℕ} :
     w ∈ tuples L n ↔ w.length = n ∧ ∀ a ∈ w, a ∈ L := by
   induction n generalizing w with
@@ -45,6 +47,7 @@ def cross (L : List α) (R : List β) := L.flatMap fun a => R.map (Prod.mk a)
 theorem pr_cross : Primrec₂ (@cross α β) :=
   (list_flatMap fst (list_map (snd.comp fst) ((snd.comp fst).pair snd).to₂).to₂).to₂
 
+omit [Primcodable α] [Primcodable β] in
 @[simp] theorem mem_cross {L : List α} {R : List β} {a : α} {b : β} :
     (a, b) ∈ cross L R ↔ a ∈ L ∧ b ∈ R := by simp [cross]
 
@@ -71,7 +74,7 @@ theorem pr_card [DecidableEq α] : Primrec fun L : List α => L.toFinset.card :=
   induction L with
   | nil => simp
   | cons a l ih =>
-    simp only [List.recOn, List.toFinset_cons] at ih ⊢
+    simp only [id_eq, List.toFinset_cons] at ih ⊢
     by_cases ha : a ∈ l
     · simp [ha, ih, Finset.insert_eq_of_mem (List.mem_toFinset.mpr ha)]
     · simp [ha, ih, Finset.card_insert_of_notMem (by simpa using ha : a ∉ l.toFinset)]
@@ -87,20 +90,29 @@ theorem pr_alphabet : Primrec alphabet :=
   pr_cross.comp (pr_tuples.comp (const _) Primrec.id)
     (pr_tuples.comp (const _) (nat_mul.comp (const 2) Primrec.id))
 
-def lookup (L T : List Letter) (x : Letter) : Letter := T.getD (L.idxOf x) ([], [])
+def index [DecidableEq α] (x : α) (L : List α) := L.idxOf x
+
+theorem pr_index [DecidableEq α] : Primrec₂ (@index α _) := list_idxOf
+
+omit [Primcodable α] in
+theorem index_map [DecidableEq α] {L : List α} {x : α} (hx : x ∈ L) (f : α → α) (d : α) :
+    (L.map f).getD (index x L) d = f x := by
+  have h := List.idxOf_lt_length_of_mem hx
+  unfold index
+  rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem (by simpa using h),
+    List.getElem_map, List.getElem_idxOf]
+  rfl
+
+def lookup (L T : List Letter) (x : Letter) : Letter := T.getD (index x L) ([], [])
 
 theorem pr_lookup {L T : α → List Letter} {x : α → Letter}
     (hl : Primrec L) (ht : Primrec T) (hx : Primrec x) :
     Primrec fun a => lookup (L a) (T a) (x a) :=
-  (list_getD ([], [])).comp ht (list_idxOf.comp hx hl)
+  (list_getD ([], [])).comp ht (pr_index.comp hx hl)
 
 theorem lookup_map {L : List Letter} {x : Letter} (hx : x ∈ L) (f : Letter → Letter) :
-    lookup L (L.map f) x = f x := by
-  have h := List.idxOf_lt_length_of_mem hx
-  unfold lookup
-  rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem (by simpa using h),
-    List.getElem_map, List.getElem_idxOf]
-  rfl
+    lookup L (L.map f) x = f x :=
+  index_map hx f _
 
 def samples (L : List Letter) :=
   (List.range (L.length + 1)).flatMap (tuples L)
@@ -163,5 +175,123 @@ theorem pr_select (e D : ℕ) : Primrec (select e D) := by
   classical
   exact (list_getD []).comp ((pr_good e).swap.listFilter.comp
     ((pr_candidates D).comp fst) Primrec.id) (const 0)
+
+
+/-- The variable-length representation of a word with two fields. -/
+abbrev Block (p : ℕ) := (Fin p → Bool) × (Fin (2 * p) → Bool)
+
+variable {p : ℕ}
+
+def pack (x : Block p) : Letter := (List.ofFn x.1, List.ofFn x.2)
+
+theorem pack_inj : Function.Injective (@pack p) := by
+  intro x y h
+  exact Prod.ext (List.ofFn_injective (congrArg Prod.fst h))
+    (List.ofFn_injective (congrArg Prod.snd h))
+
+theorem mem_alphabet {x : Letter} :
+    x ∈ alphabet p ↔ x.1.length = p ∧ x.2.length = 2 * p := by
+  rcases x with ⟨a, b⟩
+  have h (l : List Bool) : ∀ c ∈ l, c ∈ [false, true] := by
+    intro c _
+    cases c <;> simp
+  simp [alphabet, mem_tuples, h]
+
+theorem pack_mem (x : Block p) : pack x ∈ alphabet p := by
+  simp [mem_alphabet, pack]
+
+noncomputable def unpack (p : ℕ) := Function.invFun (@pack p)
+
+@[simp] theorem unpack_pack (x : Block p) : unpack p (pack x) = x :=
+  Function.leftInverse_invFun pack_inj x
+
+theorem pack_unpack {x : Letter} (h : x ∈ alphabet p) : pack (unpack p x) = x := by
+  have pre (l : List Bool) (n : ℕ) (h : l.length = n) :
+      ∃ f : Fin n → Bool, List.ofFn f = l := by
+    subst n
+    exact ⟨l.get, List.ofFn_get l⟩
+  obtain ⟨h₁, h₂⟩ := mem_alphabet.mp h
+  obtain ⟨f, hf⟩ := pre _ _ h₁
+  obtain ⟨g, hg⟩ := pre _ _ h₂
+  have hx : pack ((f, g) : Block p) = x := Prod.ext hf hg
+  rw [← hx, unpack_pack]
+
+private theorem map_card {X Y : Type} [DecidableEq X] [DecidableEq Y] (L : List X)
+    (f : X → Y) : (L.map f).toFinset = L.toFinset.image f := by
+  ext
+  simp
+
+noncomputable def row (π : Equiv.Perm (Block p)) : Row :=
+  ((alphabet p).map fun x => pack (π (unpack p x)),
+    (alphabet p).map fun x => pack (π.symm (unpack p x)))
+
+theorem row_mem (π : Equiv.Perm (Block p)) :
+    row π ∈ cross (tuples (alphabet p) (alphabet p).length)
+      (tuples (alphabet p) (alphabet p).length) := by
+  unfold row
+  rw [mem_cross, mem_tuples, mem_tuples]
+  constructor <;> refine ⟨List.length_map, ?_⟩ <;> intro x hx <;>
+    obtain ⟨a, _, rfl⟩ := List.mem_map.mp hx <;> exact pack_mem _
+
+theorem row_valid (π : Equiv.Perm (Block p)) : valid (alphabet p) (row π) := by
+  intro x hx
+  simp only [row, lookup_map hx, lookup_map (pack_mem _), unpack_pack,
+    Equiv.symm_apply_apply, Equiv.apply_symm_apply, pack_unpack hx, and_self]
+
+private theorem row_passes {e : ℕ} {A : List Letter} (ha : ∀ x ∈ A, x ∈ alphabet p)
+    (π : Equiv.Perm (Block p)) (h : let B := A.toFinset.image (unpack p);
+      e * (B.card - (B.image fun i => (π i).1).card) ≤ B.card) :
+    passes e (alphabet p) A (row π) := by
+  let B := A.toFinset.image (unpack p)
+  have hb : B.image pack = A.toFinset := by
+    unfold B
+    rw [Finset.image_image]
+    exact (Finset.image_congr (g := id) (fun x hx => pack_unpack
+      (ha x (List.mem_toFinset.mp hx)))).trans (Finset.image_id _)
+  have hc : B.card = A.toFinset.card := by
+    rw [← hb, Finset.card_image_of_injective _ pack_inj]
+  have hi : (A.map fun x => (lookup (alphabet p) (row π).1 x).1).toFinset =
+      (B.image fun i => (π i).1).image List.ofFn := by
+    unfold B
+    rw [map_card, Finset.image_image, Finset.image_image]
+    apply Finset.image_congr
+    intro x hx
+    simp only [row, lookup_map (ha x (List.mem_toFinset.mp hx)), Function.comp_apply, pack]
+  unfold passes
+  rw [hi, Finset.card_image_of_injective _ List.ofFn_injective, ← hc]
+  exact h
+
+theorem select_spec {e D K : ℕ} (π : Fin D → Equiv.Perm (Block p))
+    (hexp : ∀ B : Finset (Block p), B.card ≤ K →
+      ∃ i, e * (B.card - (B.image fun x => (π i x).1).card) ≤ B.card) :
+    select e D (alphabet p, K) ∈ candidates (alphabet p) D ∧
+      good e (alphabet p, K) (select e D (alphabet p, K)) := by
+  classical
+  let F := List.ofFn fun i => row (π i)
+  have hc : F ∈ candidates (alphabet p) D := by
+    refine mem_tuples.mpr ⟨List.length_ofFn, ?_⟩
+    intro r hr
+    obtain ⟨i, rfl⟩ := List.mem_ofFn.mp hr
+    exact row_mem _
+  have hg : good e (alphabet p, K) F := by
+    constructor
+    · intro r hr
+      obtain ⟨i, rfl⟩ := List.mem_ofFn.mp hr
+      exact row_valid _
+    intro A ha
+    obtain ⟨n, _, hn⟩ := List.mem_flatMap.mp ha
+    by_cases h : K < A.toFinset.card
+    · exact Or.inl h
+    obtain ⟨i, hi⟩ := hexp (A.toFinset.image (unpack p))
+      (Finset.card_image_le.trans (le_of_not_gt h))
+    exact Or.inr ⟨row (π i), List.mem_ofFn.mpr ⟨i, rfl⟩,
+      row_passes (mem_tuples.mp hn).2 _ hi⟩
+  let S := (candidates (alphabet p) D).filter fun r => good e (alphabet p, K) r
+  have hm : F ∈ S := List.mem_filter.mpr ⟨hc, by simpa using hg⟩
+  have hs : S.getD 0 [] ∈ S := by
+    cases h : S with
+    | nil => simp [h] at hm
+    | cons r l => simp [List.getD_eq_getElem?_getD]
+  exact ⟨(List.mem_filter.mp hs).1, of_decide_eq_true (List.mem_filter.mp hs).2⟩
 
 end Martin.RandomSlice.Expansion.Search
