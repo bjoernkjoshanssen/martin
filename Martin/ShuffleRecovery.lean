@@ -127,8 +127,8 @@ theorem compile_guesses (D : PositionReal → Oracle) (hD : Measurable D)
   have hred : ∀ s y, Reduces (H s y) y := by
     intro s y
     by_cases h : y ∈ A s
-    · simpa only [H, Set.piecewise, if_pos h] using (show Reduces (G s y) y from h)
-    · simp only [H, Set.piecewise, if_neg h, id_eq]
+    · simpa only [H, Set.piecewise, ite_eq_left h] using (show Reduces (G s y) y from h)
+    · simp only [H, Set.piecewise, ite_eq_right h, id_eq]
       exact reduces_refl y
   obtain ⟨Q, W, hw, hsmall, hQ⟩ :=
     exists_finitePredictor (μ := (coinMeasure Position).map D) 64 id H
@@ -145,7 +145,7 @@ theorem compile_guesses (D : PositionReal → Oracle) (hD : Measurable D)
     rw [h]
     exact hr s z
   have hh : H s (D z) = D (shuffleChild s z) := by
-    simpa only [H, Set.piecewise, if_pos ha] using h
+    simpa only [H, Set.piecewise, ite_eq_left ha] using h
   rw [← hh]
   exact hQ (D z) (fun h => hz (Or.inr h)) s j
 
@@ -174,5 +174,50 @@ theorem recover_of_guesses (b : Oracle) (Y D : PositionReal → Oracle)
   have hpos := (seven_eighths_lt_measure_goodAll
     (measurePreserving_rowFlip b) hv hsmall 0).trans_le (measure_mono hsub)
   exact ne_of_gt (lt_of_le_of_lt bot_le hpos)
+
+/-- The prediction target on an atomless slice. The tag need only preserve
+the degree and expose the distinguished input bit. -/
+def Predictable (Y : PositionReal → Oracle) : Prop :=
+  ∃ D : PositionReal → Oracle, Measurable D ∧ (∀ z, Equivalent (D z) (Y z)) ∧
+    (∀ z, D z 0 = z (0, 0)) ∧
+    ∃ G : Fin 64 → Oracle → Oracle, (∀ s, Measurable (G s)) ∧
+      ∃ U : Set PositionReal, MeasurableSet U ∧ (coinMeasure Position).real U < 1 / 32 ∧
+        ∀ z, z ∉ U → ∀ s, G s (D z) = D (shuffleChild s z)
+
+/-- Transfer the decoder to ordinary fair-coin slices. The coding must
+preserve the fair law and have the degree of the canonical sparse code.
+Only the second property is automatic for the sparse code itself. -/
+theorem baseAlternative_of_prediction {f : Oracle → Oracle}
+    (hm : Measurable f) (hi : TuringInvariant f)
+    (E : PositionReal → Oracle) (he : MeasurePreserving E (coinMeasure Position) fairCoin)
+    (hcode : ∀ z, Equivalent (E z) (encodeCoordinates z))
+    (hp : ∀ b, (∀ a, coinMeasure Position {z | f (join b (E z)) = a} = 0) →
+      Predictable (fun z => f (join b (E z)))) :
+    BaseAlternative f := by
+  intro b
+  let Y := fun z => f (join b (E z))
+  have hy : Measurable Y := hm.comp (measurable_join measurable_const he.measurable)
+  have eqv (z) : Equivalent (Y z) (positionOutput f b z) :=
+    hi ⟨join_mono (reduces_refl b) (hcode z).1, join_mono (reduces_refl b) (hcode z).2⟩
+  have hs : ∀ s z, Equivalent (Y (shuffleChild s z)) (Y z) := fun s z =>
+    (eqv _).trans ((positionOutput_shuffle_equivalent hi b s z).trans (eqv z).symm)
+  have hf : ∀ z, Reduces (Y (rowFlip b 0 z)) (Y z) := fun z =>
+    ((eqv _).trans ((positionOutput_rowFlip_zero_equivalent hi b z).trans (eqv z).symm)).1
+  have transfer : ∀ P : Oracle → Prop, MeasurableSet {z | P z} →
+      (∀ᵐ z ∂coinMeasure Position, P (E z)) → ∀ᵐ z ∂fairCoin, P z := by
+    intro P hP h
+    have h' := (ae_map_iff he.measurable.aemeasurable hP).mpr h
+    rwa [he.map_eq] at h'
+  have hj : Measurable (fun z => f (join b z)) :=
+    hm.comp (measurable_join measurable_const measurable_id)
+  by_cases h : ∀ a, coinMeasure Position {z | Y z = a} = 0
+  · obtain ⟨D, hd, ht, hz, G, hg, U, hu, herr, hc⟩ := hp b h
+    exact Or.inr (transfer (fun z => Reduces b (f (join b z)))
+      (reduces_measurable _ _ measurable_const hj)
+      (recover_of_guesses b Y D hy hd hs hf ht hz G hg hu herr hc))
+  · obtain ⟨a, ha⟩ := not_forall.mp h
+    exact Or.inl ⟨a, transfer (fun z => Equivalent (f (join b z)) a)
+      ((reduces_measurable _ _ hj measurable_const).inter
+        (reduces_measurable _ _ measurable_const hj)) (constant_of_atom hy hs ha)⟩
 
 end Martin.RandomSlice
