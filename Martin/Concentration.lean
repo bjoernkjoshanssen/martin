@@ -102,7 +102,7 @@ private theorem unclip {H : Oracle → ℝ} (hm : Measurable H) {c : ℝ}
 The deterministic centres are chosen before either error tolerance. -/
 theorem block_concentration {f : Oracle → Oracle} (hf : Measurable f)
     (hi : TuringInvariant f) (b : Oracle) :
-    ∃ d : ℕ → ℕ → ℝ, (∀ p q, d p q ∈ Set.Icc 0 (q : ℝ)) ∧
+    ∃ d : ℕ → ℕ → ℝ, (∀ (p q : ℕ), d p q ∈ Set.Icc 0 (q : ℝ)) ∧
       ∀ ε τ : ℝ, 0 < ε → 0 < τ → ∃ n, ∀ p ≥ n, ∀ q,
         fairCoin.real {z | τ ≤ |blockGain (fun x => f (join b x)) p (p + q) z - d p q|} < ε := by
   let Y := fun x => f (join b x)
@@ -147,5 +147,32 @@ theorem block_concentration {f : Oracle → Oracle} (hf : Measurable f)
   apply (not_lt_of_ge hz)
   rw [abs_lt, max_def]
   split <;> constructor <;> linarith
+
+/-- Section 4, deterministic part. Once the doubling error tends to
+zero, any excursion bounded away from zero forces permanent growth. -/
+theorem gain_dichotomy (d : ℕ → ℝ)
+    (hstep : ∀ ε : ℝ, 0 < ε → ∃ n, ∀ j ≥ n, 2 * d j ≤ d (j + 1) + ε) :
+    (∀ ε : ℝ, 0 < ε → ∃ n, ∀ j ≥ n, d j < ε) ∨
+      ∃ c : ℝ, 0 < c ∧ ∃ n, ∀ j ≥ n, c * 2 ^ j ≤ d j := by
+  by_cases h : ∀ ε : ℝ, 0 < ε → ∃ n, ∀ j ≥ n, d j < ε
+  · exact Or.inl h
+  push Not at h
+  obtain ⟨ε, he, h⟩ := h
+  obtain ⟨n, hn⟩ := hstep (ε / 2) (by positivity)
+  obtain ⟨k, hk, hdk⟩ := h n
+  let c := ε / 2 / 2 ^ k
+  have hc : 0 < c := by unfold c; positivity
+  refine Or.inr ⟨c, hc, k, ?_⟩
+  intro j hj
+  have aux : c * 2 ^ j + ε / 2 ≤ d j := by
+    induction j, hj using Nat.le_induction with
+    | base =>
+      unfold c
+      rw [div_mul_cancel₀ _ (by positivity)]
+      linarith
+    | succ j hj ih =>
+      rw [pow_succ]
+      linarith [hn j (hk.trans hj)]
+  linarith
 
 end Martin.RandomSlice
