@@ -82,14 +82,46 @@ structure Law (μ : MeasureTheory.Measure Ω) (A : Ω → X) (V : Ω → I)
   nonneg : ∀ a j, 0 ≤ P a j
   total : ∀ a, ∑ j, P a j = 1
   integrable : ∀ j, Integrable (fun z => P (A z) j) μ
-  test : ∀ D : I → Set X, (∀ j, MeasurableSet (D j)) →
-    Integrable (fun z => score P D (A z) (V z)) μ ∧
-    (∫ z, score P D (A z) (V z) ∂μ) = 0
+  observation : Measurable A
+  outcomes : ∀ j, MeasurableSet {z | V z = j}
+  conditional : ∀ j (S : Set X), MeasurableSet S →
+    (∫ z in A ⁻¹' S, P (A z) j ∂μ) = μ.real ((A ⁻¹' S) ∩ {z | V z = j})
 
 variable {A : Ω → X} {B : Ω → Y} {V : Ω → I} {P : X → I → ℝ} {Q : Y → I → ℝ}
 
+/-- Sum the ordinary conditional-probability identities over the alphabet. -/
+theorem Law.test [IsFiniteMeasure μ] (hp : Law μ A V P)
+    (D : I → Set X) (hd : ∀ j, MeasurableSet (D j)) :
+    Integrable (fun z => score P D (A z) (V z)) μ ∧
+    (∫ z, score P D (A z) (V z) ∂μ) = 0 := by
+  classical
+  let f := fun j z => residual (fun a => a ∈ D j) (P (A z) j) (V z = j) (A z)
+  have one (j : I) : Integrable (f j) μ ∧ (∫ z, f j z ∂μ) = 0 := by
+    let S := A ⁻¹' D j
+    let T := S ∩ {z | V z = j}
+    have hs : MeasurableSet S := hp.observation (hd j)
+    have ht : MeasurableSet T := hs.inter (hp.outcomes j)
+    have he : f j = fun z => S.indicator (fun u => P (A u) j) z -
+        T.indicator (fun _ => (1 : ℝ)) z := by
+      funext z
+      by_cases h : A z ∈ D j <;> by_cases hv : V z = j <;>
+        simp [f, residual, S, T, Set.indicator, h, hv]
+    rw [he]
+    have i₁ := (hp.integrable j).indicator hs
+    have i₂ : Integrable (T.indicator (fun _ => (1 : ℝ))) μ :=
+      (integrable_const _).indicator ht
+    refine ⟨i₁.sub i₂, ?_⟩
+    rw [integral_sub i₁ i₂, integral_indicator hs, integral_indicator_const _ ht]
+    have h : (∫ z in S, P (A z) j ∂μ) = μ.real T := hp.conditional j (D j) (hd j)
+    simp [h]
+  change Integrable (fun z => ∑ j, f j z) μ ∧ (∫ z, ∑ j, f j z ∂μ) = 0
+  refine ⟨integrable_finsetSum _ (fun j _ => (one j).1), ?_⟩
+  rw [integral_finsetSum _ (fun j _ => (one j).1)]
+  exact Finset.sum_eq_zero fun j _ => (one j).2
+
 theorem score_bound (hp : Law μ A V P) (D : I → Set X) (x : X) (i : I) :
     |score P D x i| ≤ 1 := by
+  classical
   refine abs_le.mpr ⟨?_, ?_⟩
   · calc
       -1 = ∑ j : I, -(if i = j then (1 : ℝ) else 0) := by simp
@@ -169,7 +201,9 @@ theorem variation_le [IsFiniteMeasure μ] (hp : Law μ A V P) (hq : Law μ B V Q
       rw [show err z = 0 from Set.indicator_of_notMem hz _, mul_zero, add_zero]
       exact (score_identity hp hq D E (A z) (B z) (V z)
         (fun j => by simp [D, ha]) (fun j => by simp [E, hb])).le
-  rw [integral_add ((idp.sub idq).const_mul 2) (ie.const_mul 6), integral_const_mul,
+  have idiff : Integrable (fun z => score P D (A z) (V z) - score Q E (B z) (V z)) μ :=
+    idp.sub idq
+  rw [integral_add (idiff.const_mul 2) (ie.const_mul 6), integral_const_mul,
     integral_sub idp idq, zp, zq, integral_const_mul, ze] at hle
   linarith
 
