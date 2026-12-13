@@ -68,7 +68,9 @@ theorem factor (hy : Measurable Y) (hr : r ≤ m) (hm : m ≤ n) :
       ((blockLaw_spec hy m n).measurable w).comp
         (measurable_const.prodMk (measurable_snd.comp measurable_fst))
     have h := mq.indicator (measurable_snd (measurableSet_singleton u))
-    convert h using 1 <;> funext x <;> simp [F, Set.indicator]
+    convert h using 1
+    funext x
+    simp [F, Set.indicator]
   have he : (fun z => F (A z, U z)) =ᵐ[fairCoin] fun z => blockLaw Y m n (B z) w := by
     filter_upwards [compatible hy hm w] with z hz
     by_cases h : prefixBits m z = u
@@ -109,7 +111,7 @@ theorem lift_total (n : ℕ) {P : Word m → ℝ} (hp : ∑ i, P i = 1) :
   rw [h, Fintype.sum_prod_type]
   have he (i) : (∑ _j : Word n, P i / 2 ^ n) = P i := by
     simp [Word]
-    <;> field_simp
+    field_simp
   simp only [he, hp]
 
 noncomputable def distSq {I : Type} [Fintype I] (P Q : I → ℝ) :=
@@ -183,7 +185,7 @@ theorem extension_bound (hy : Measurable Y) (hr : r ≤ m) {η : ℝ} (he : 0 < 
     simpa only [F, D, Set.indicator, Set.mem_ofPred_eq] using
       dist_bound (hp.nonneg (A z)) nq (hp.total _) (lift_total m (hq.total _)) he
   · change (∫ z, 2 * η + 2 * F z ∂fairCoin) < 4 * η
-    rw [integral_add (integrable_const _) (hf.const_mul 2), integral_const_mul, integral_const]
+    rw [integral_add (integrable_const _) (hf.const_mul 2), integral_const, integral_const_mul]
     simp only [probReal_univ, one_smul]
     linarith
 
@@ -221,5 +223,123 @@ theorem flat_extension (hy : Measurable Y) {d : ℕ → ℝ} (ho : Ordinary Y d)
   have hq : δ + d j - 2 ^ j ≤ Real.log v / Real.log 2 :=
     (le_div_iff₀ h₂).mpr (by linarith)
   linarith
+
+
+/-- Summing a bounded observable over the conditional law of a finite word. -/
+theorem average (hy : Measurable Y) (r m : ℕ) (f : Word m × Oracle → ℝ)
+    (hf : Measurable f) (hi : Integrable (fun z => f (observation Y m z)) fairCoin) :
+    (∫ z, ∑ u, blockLaw Y r m (observation Y r z) u * f (u, Y z) ∂fairCoin) =
+      ∫ z, f (observation Y m z) ∂fairCoin := by
+  classical
+  let A := observation Y r
+  let U := prefixBits m
+  let F := fun x : (Word r × Oracle) × Word m => f (x.2, x.1.2)
+  have ma : Measurable A := measurable_observation hy r
+  have mf : Measurable F := hf.comp (measurable_snd.prodMk (measurable_snd.comp measurable_fst))
+  have h := condExp_prod_ae_eq_integral_condDistrib (f := F) ma
+    (measurable_prefixBits m).aemeasurable mf.stronglyMeasurable hi
+  refine Eq.trans ?_ ((integral_congr_ae h).symm.trans (integral_condExp ma.comap_le))
+  apply integral_congr_ae
+  filter_upwards with z
+  let μ := condDistrib U A fairCoin (A z)
+  let g := fun u : Word m => ({u} : Set (Word m)).indicator (fun _ => f (u, Y z))
+  have hg (u) : Integrable (g u) μ :=
+    (integrable_const _).indicator (measurableSet_singleton _)
+  have he : (fun i => F (A z, i)) = fun i => ∑ u, g u i := by
+    funext i
+    simp [g, Set.indicator, F, A, observation]
+  rw [he, integral_finsetSum _ (fun u _ => hg u)]
+  apply Finset.sum_congr rfl
+  intro u _
+  unfold g
+  rw [integral_indicator_const _ (measurableSet_singleton _), smul_eq_mul]
+  rfl
+
+open Escape
+
+/-- The partial transform in the last n bits, with the first m bits held fixed. -/
+noncomputable def partialCoeff (P : Word (m + n) → ℝ) (u : Word m) (χ : Word n → ℝ) :=
+  coeff (fun v => P (Fin.append u v)) χ
+
+private theorem partial_factor (hy : Measurable Y) (hr : r ≤ m) (χ : Word n → ℝ) :
+    ∀ᵐ z ∂fairCoin, ∀ u : Word m,
+      partialCoeff (blockLaw Y r (m + n) (observation Y r z)) u χ ^ 2 =
+        blockLaw Y r m (observation Y r z) u *
+          partialCoeff (blockLaw Y m (m + n) (u, Y z)) u χ ^ 2 := by
+  filter_upwards [factor hy hr (Nat.le_add_right m n)] with z hz
+  intro u
+  have hu := (blockLaw_spec hy r m).nonneg (observation Y r z) u
+  have e : partialCoeff (blockLaw Y r (m + n) (observation Y r z)) u χ =
+      Real.sqrt (blockLaw Y r m (observation Y r z) u) *
+        partialCoeff (blockLaw Y m (m + n) (u, Y z)) u χ := by
+    unfold partialCoeff coeff
+    rw [Finset.mul_sum]
+    apply Finset.sum_congr rfl
+    intro v _
+    have hc : cut (Nat.le_add_right m n) (Fin.append u v) = u :=
+      funext fun i => Fin.append_left u v i
+    rw [hz, hc, mul_div_assoc, Real.sqrt_mul hu, mul_assoc]
+  rw [e, mul_pow, Real.sq_sqrt hu]
+
+private theorem partial_measurable (hy : Measurable Y) (m : ℕ) (χ : Word n → ℝ) :
+    Measurable (fun x : Word m × Oracle =>
+      partialCoeff (blockLaw Y m (m + n) x) x.1 χ ^ 2) := by
+  apply measurable_from_prod_countable_right
+  intro u
+  unfold partialCoeff coeff
+  apply Measurable.pow_const
+  apply Finset.measurable_sum
+  intro v _
+  have h : Measurable (fun y : Oracle => blockLaw Y m (m + n) (u, y) (Fin.append u v)) :=
+    ((blockLaw_spec hy m (m + n)).measurable (Fin.append u v)).comp
+    (measurable_const.prodMk measurable_id)
+  exact (h.div_const _).sqrt.mul_const _
+
+private theorem partial_bound (hy : Measurable Y) (x : Word m × Oracle)
+    (χ : Word n → ℝ) (hs : ∀ v, χ v ^ 2 = 1) :
+    partialCoeff (blockLaw Y m (m + n) x) x.1 χ ^ 2 ≤ 1 := by
+  classical
+  let P := blockLaw Y m (m + n) x
+  let f := fun v : Word n => Fin.append x.1 v
+  have hp := blockLaw_spec hy m (m + n)
+  have inj : Function.Injective f := by
+    intro v w h
+    funext i
+    simpa [f] using congrFun h (Fin.natAdd m i)
+  have hsum : (∑ v, P (f v)) ≤ 1 := by
+    rw [← Finset.sum_image inj.injOn]
+    exact (Finset.sum_le_sum_of_subset_of_nonneg (Finset.subset_univ _)
+      (fun i _ _ => hp.nonneg x i)).trans_eq (hp.total x)
+  have h : (∑ _ : Word n, 1 / (2 : ℝ) ^ n) = 1 := by simp [Word]
+  refine (Finset.sum_sq_le_sum_mul_sum_of_sq_le_mul Finset.univ
+    (r := fun v => Real.sqrt (P (f v) / 2 ^ n) * χ v)
+    (f := fun v => P (f v)) (g := fun _ => 1 / (2 : ℝ) ^ n)
+    (fun _ _ => hp.nonneg _ _) (fun _ _ => by positivity) ?_).trans ?_
+  · intro i _
+    rw [mul_pow, hs, mul_one, Real.sq_sqrt (div_nonneg (hp.nonneg _ _) (by positivity))]
+    exact le_of_eq (by unfold P f; ring)
+  · rwa [h, mul_one]
+
+/-- Conditioning on the first m bits preserves the expected sum of
+squared partial coefficients. The sum on the left includes the actual
+conditional weights through the square roots of the longer word masses. -/
+theorem delete_prefix (hy : Measurable Y) (hr : r ≤ m) (χ : Word n → ℝ)
+    (hs : ∀ v, χ v ^ 2 = 1) :
+    (∫ z, ∑ u : Word m, partialCoeff (blockLaw Y r (m + n) (observation Y r z)) u χ ^ 2
+      ∂fairCoin) =
+    ∫ z, partialCoeff (blockLaw Y m (m + n) (observation Y m z)) (prefixBits m z) χ ^ 2
+      ∂fairCoin := by
+  let f := fun x : Word m × Oracle => partialCoeff (blockLaw Y m (m + n) x) x.1 χ ^ 2
+  have hf : Measurable f := partial_measurable hy m χ
+  have hi : Integrable (fun z => f (observation Y m z)) fairCoin := by
+    apply Integrable.of_bound (hf.comp (measurable_observation hy m)).aestronglyMeasurable 1
+    filter_upwards with z
+    unfold f
+    rw [Real.norm_eq_abs, abs_of_nonneg (sq_nonneg _)]
+    exact partial_bound hy _ χ hs
+  refine Eq.trans ?_ (average hy r m f hf hi)
+  apply integral_congr_ae
+  filter_upwards [partial_factor hy hr χ] with z hz
+  exact Finset.sum_congr rfl (fun u _ => hz u)
 
 end Martin.RandomSlice.Chain
