@@ -1,6 +1,8 @@
 module
 
 public import Martin.BlockLaw
+public import Martin.Decoder.RowFlipEffective
+public import Martin.Measure.FiniteVariance
 public import Martin.Measure.WalshExpansion
 
 /-!
@@ -344,5 +346,88 @@ theorem flip_prefix (i : Fin 3) (n : ℕ) : PermutesPrefix (flip i) n := by
   funext j
   have he : x j = y j := congrFun h j
   simp only [prefixBits, flip, he]
+
+open Martin.Decoder
+
+theorem shear_reduces (s : Move) (z : Oracle) : Reduces (shear s z) z := by
+  let g := fun i => if active s i then some (i - lag s.2) else none
+  have ha : PrimrecPred (active s) :=
+    (Primrec.eq.comp (Primrec.nat_mod.comp Primrec.id (Primrec.const 2))
+      (Primrec.const s.1.val)).and (Primrec.nat_le.comp (Primrec.const (lag s.2)) Primrec.id)
+  have hg : Primrec g :=
+    Primrec.ite ha (Primrec.option_some.comp
+      (Primrec.nat_sub.comp Primrec.id (Primrec.const (lag s.2)))) (Primrec.const none)
+  have he : shear s z = xorOracle z (optionReindex z g) := by
+    funext i
+    by_cases h : active s i <;> simp [shear, xorOracle, optionReindex, g, h]
+  rw [he]
+  exact reduces_trans (xorOracle_reduces_join _ _)
+    (join_reduces (reduces_refl _) (optionReindex_reduces z hg))
+
+def mask (i : Fin 3) (j : ℕ) := decide (j = i.val)
+
+theorem flip_eq (i : Fin 3) : flip i = fun z => xorOracle z (mask i) := by
+  funext z j
+  by_cases h : j = i.val <;> simp [flip, xorOracle, mask, h]
+
+theorem flip_reduces (i : Fin 3) (z : Oracle) : Reduces (flip i z) z := by
+  have hm : Primrec (mask i) := (Primrec.eq.comp Primrec.id (Primrec.const i.val)).decide
+  have hr : Reduces (mask i) z :=
+    (reduces_iff_recursiveIn _ _).mpr (total_primrec (bit_primrec.comp hm))
+  rw [flip_eq]
+  exact reduces_trans (xorOracle_reduces_join _ _) (join_reduces (reduces_refl _) hr)
+
+theorem flip_preserves (i : Fin 3) : MeasurePreserving (flip i) fairCoin fairCoin := by
+  rw [flip_eq]
+  exact measurePreserving_coordinateXor (mask i)
+
+theorem shear_preserves (s : Move) : MeasurePreserving (shear s) fairCoin fairCoin := by
+  classical
+  have hm : Measurable (shear s) := by
+    apply Measurable.of_eval
+    intro i
+    by_cases h : active s i
+    · simp only [shear, h, ite_true]
+      exact (measurable_of_finite (fun p : Bool × Bool => Bool.xor p.1 p.2)).comp
+        ((measurable_pi_apply i).prodMk (measurable_pi_apply _))
+    · simp only [shear, h, ite_false]
+      exact measurable_pi_apply _
+  refine ⟨hm, ?_⟩
+  apply MeasureTheory.Measure.eq_infinitePi
+  intro J t ht
+  let B : Set Oracle := Set.pi (↑J) t
+  have hb : MeasurableSet B := MeasurableSet.pi J.countable_toSet (fun i _ => ht i)
+  let D := {w : J → Bool | ∀ i : J, w i ∈ t i}
+  let g := fun w => D.indicator (fun _ => (1 : ℝ)) w - fairCoin.real B
+  have he (z : Oracle) : g (J.restrict z) =
+      B.indicator (fun _ => (1 : ℝ)) z - fairCoin.real B := by
+    have h : J.restrict z ∈ D ↔ z ∈ B :=
+      ⟨fun hx i hi => hx ⟨i, hi⟩, fun hx i => hx i i.property⟩
+    simp only [g, Set.indicator, h]
+  have hz : (∫ z, g (J.restrict z) ∂fairCoin) = 0 := by
+    simpa only [he] using integral_centered_indicator (μ := fairCoin) hb
+  obtain ⟨φ, hφ⟩ := exists_expansion_of_cylinder_mean_zero J g hz
+  have hcomp (z : Oracle) :
+      expansion (φ.embDomain (act s)) z =
+        ((shear s) ⁻¹' B).indicator (fun _ => (1 : ℝ)) z - fairCoin.real B := by
+    have hx : expansion (φ.embDomain (act s)) z = expansion φ (shear s z) := by
+      unfold expansion
+      rw [Finsupp.sum_embDomain]
+      simp_rw [walsh_shear]
+      rfl
+    rw [hx, hφ, he]
+    rfl
+  have heq : (∫ z, expansion (φ.embDomain (act s)) z ∂fairCoin) = 0 :=
+    integral_expansion _
+  simp_rw [hcomp] at heq
+  rw [integral_sub ((integrable_const _).indicator (hm hb)) (integrable_const _),
+    integral_indicator_const _ (hm hb), integral_const] at heq
+  have heq' : fairCoin.real (shear s ⁻¹' B) = fairCoin.real B := by
+    simpa using sub_eq_zero.mp heq
+  rw [MeasureTheory.Measure.map_apply hm hb,
+    ← MeasureTheory.Measure.infinitePi_pi (fun _ : ℕ => fairBit) (s := J) (t := t)
+      (fun i _ => ht i)]
+  exact (ENNReal.toReal_eq_toReal_iff' (measure_ne_top fairCoin _)
+    (measure_ne_top fairCoin _)).mp heq'
 
 end Martin.RandomSlice.BinaryGap
