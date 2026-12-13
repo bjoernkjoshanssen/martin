@@ -169,13 +169,16 @@ theorem primrec_rank : Primrec rank :=
 
 def code : PositionReal → Oracle := reindex point
 
+@[simp] theorem code_zero (z : PositionReal) : code z 0 = z (0, 0) := by
+  simp [code, reindex]
+
 theorem preserves : MeasurePreserving code (coinMeasure Position) fairCoin :=
   measurePreserving_reindex point point_injective
 
 theorem equivalent (z : PositionReal) : Equivalent (code z) (encodeCoordinates z) := by
   constructor
   · have h := reduces_reindex (encodeCoordinates z) (Primrec.encode.comp primrec_point).to_comp
-    simpa only [Function.comp_def, encodeCoordinates_apply] using h
+    simpa only [code, reindex, Function.comp_def, encodeCoordinates_apply] using h
   · let g := fun n => (decode₂ Position n).map rank
     have hg : Primrec g :=
       Primrec.option_map Primrec.decode₂ (primrec_rank.comp Primrec.snd).to₂
@@ -202,5 +205,13 @@ theorem baseAlternative {f : Oracle → Oracle} (hm : Measurable f) (hi : Turing
       Predictable (fun z => f (join b (code z)))) :
     BaseAlternative f :=
   baseAlternative_of_prediction hm hi code preserves equivalent hp
+
+/-- The full slice theorem now needs only the prediction step. -/
+theorem dichotomy_of_prediction {f : Oracle → Oracle} (hm : Measurable f)
+    (hi : TuringInvariant f)
+    (hp : ∀ b, (∀ a, coinMeasure Position {z | f (join b (code z)) = a} = 0) →
+      Predictable (fun z => f (join b (code z)))) :
+    Dichotomy f :=
+  dichotomy_of_baseAlternative hm hi (baseAlternative hm hi hp)
 
 end Martin.RandomSlice.Dense
