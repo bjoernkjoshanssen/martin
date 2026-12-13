@@ -87,7 +87,7 @@ private theorem two_extensions (hy : Measurable Y) (v : Block p)
       have h : Measurable (fun a : Word (p + p) × (Word p × Oracle) => blockLaw Y p (p + p) a.2 a.1) :=
         measurable_from_prod_countable_right (blockLaw_spec hy p (p + p)).measurable
       exact h.comp (measurable_fst.prodMk mg)
-    exact ((mg hd).inter (measurableSet_eq_fun ((measurable_of_finite _).comp measurable_fst)
+    exact ((mg hd).inter (measurableSet_eq_fun ((measurable_of_finite (tailWord p)).comp measurable_fst)
       measurable_const)).inter (measurableSet_le hm measurable_const)
   let w : Word (p + p) := fun i => v.2 ⟨i, by omega⟩
   rw [← mul_assoc]
@@ -121,5 +121,115 @@ theorem list_bound (hy : Measurable Y)
   unfold F at h
   simp_rw [integral_indicator_const _ (measurable_observation hy p (hd _))] at h
   simpa using h
+
+
+/-- Real-valued version of the small-image argument, with the mass
+cutoff kept multiplicatively so that no rounding of list sizes is needed. -/
+private theorem capacity {X I J : Type} [DecidableEq J] {q : I → X → J} {K e : ℕ}
+    (expand : ∀ B : Finset X, B.card ≤ K →
+      ∃ i, e * (B.card - (B.image (q i)).card) ≤ B.card)
+    {l w b : ℝ} (he : 1 < (e : ℝ)) (hl : 0 < l) (hw : 0 ≤ w)
+    (gap : (e : ℝ) < ((e : ℝ) - 1) * K * l)
+    (rate : (e : ℝ) * w ≤ ((e : ℝ) - 1) * l * b)
+    (A : Finset X) (small : ∀ i, ((A.image (q i)).card : ℝ) * l ≤ 1) :
+    (A.card : ℝ) * w ≤ b := by
+  have bound (B : Finset X) (h : B ⊆ A) (hk : B.card ≤ K) :
+      ((e : ℝ) - 1) * B.card * l ≤ e := by
+    obtain ⟨i, hi⟩ := expand B hk
+    have hc : B.card ≤ B.card - (B.image (q i)).card + (B.image (q i)).card := by omega
+    have hn := (Nat.mul_le_mul_left e hc).trans
+      (by rw [Nat.mul_add]; exact Nat.add_le_add hi le_rfl :
+        e * (B.card - (B.image (q i)).card + (B.image (q i)).card) ≤
+          B.card + e * (B.image (q i)).card)
+    have hr : (e : ℝ) * B.card ≤ B.card + (e : ℝ) * (B.image (q i)).card := by exact_mod_cast hn
+    have hs : ((B.image (q i)).card : ℝ) * l ≤ 1 :=
+      (mul_le_mul_of_nonneg_right (Nat.cast_le.mpr
+        (Finset.card_le_card (Finset.image_subset_image h))) hl.le).trans (small i)
+    calc
+      _ ≤ (e : ℝ) * (B.image (q i)).card * l :=
+        mul_le_mul_of_nonneg_right (by linarith) hl.le
+      _ = (e : ℝ) * ((B.image (q i)).card * l) := mul_assoc _ _ _
+      _ ≤ _ := by simpa using mul_le_mul_of_nonneg_left hs (Nat.cast_nonneg e : (0 : ℝ) ≤ e)
+  have hk : A.card ≤ K := by
+    by_contra! h
+    obtain ⟨B, hb, heq⟩ := Finset.exists_subset_card_eq h.le
+    have hh := bound B hb heq.le
+    rw [heq] at hh
+    exact gap.not_ge hh
+  apply le_of_mul_le_mul_left _ (mul_pos (sub_pos.mpr he) hl)
+  calc
+    _ = ((e : ℝ) - 1) * A.card * l * w := by ring
+    _ ≤ (e : ℝ) * w := mul_le_mul_of_nonneg_right (bound A (Subset.refl _) hk) hw
+    _ ≤ _ := rate
+
+open scoped Classical in
+private def heavy {I : Type} (q : I → Block p → Word p)
+    (Q : I → Word p × Oracle → Word (p + p) → ℝ) (l : ℝ) (v : Block p) :
+    Set (Word p × Oracle) :=
+  ⋂ i, ⋃ j, {x | tailWord p j = q i v ∧ l ≤ Q i x j}
+
+/-- Every projected image is contained in the tails of the heavy atoms.
+The initial p bits of each projected word are allowed to be relabelled. -/
+theorem counting {I : Type} [Fintype I] {K e : ℕ}
+    (hy : Measurable Y) (q : I → Block p → Word p)
+    (expand : ∀ B : Finset (Block p), B.card ≤ K →
+      ∃ i, e * (B.card - (B.image (q i)).card) ≤ B.card)
+    (V : I → Oracle → Word (p + p)) (mv : ∀ i, Measurable (V i))
+    (read : ∀ i z, tailWord p (V i z) = q i (block p z))
+    {l r t b : ℝ} (he : 1 < (e : ℝ)) (hl : 0 < l) (hr : 0 ≤ r) (ht : 0 ≤ t)
+    (gap : (e : ℝ) < ((e : ℝ) - 1) * K * l)
+    (rate : (e : ℝ) * (r * t) ≤ ((e : ℝ) - 1) * l * b) :
+    fairCoin.real {z | (∀ i, l ≤ mass fairCoin (observation Y p) (V i)
+      (observation Y p z) (V i z)) ∧ actual Y p z ≤ r ∧ actual Y (p + p) z ≤ t} ≤ b := by
+  classical
+  let Q := fun i => mass fairCoin (observation Y p) (V i)
+  have hq (i) : Law fairCoin (observation Y p) (V i) (Q i) :=
+    law_mass (measurable_observation hy p) (mv i)
+  let D := heavy q Q l
+  have hd (v) : MeasurableSet (D v) := by
+    refine MeasurableSet.iInter fun i => MeasurableSet.iUnion fun j => ?_
+    by_cases h : tailWord p j = q i v
+    · simp only [h, true_and]
+      exact measurableSet_le measurable_const ((hq i).measurable j)
+    · simp [h]
+  refine le_trans (measureReal_mono ?_) (list_bound hy D hd hr ht ?_)
+  · intro z hz
+    exact ⟨Set.mem_iInter.mpr (fun i => Set.mem_iUnion.mpr ⟨V i z, read i z, hz.1 i⟩), hz.2⟩
+  intro x
+  let A := Finset.univ.filter fun v => x ∈ D v
+  have hsum : (∑ v, (D v).indicator (fun _ => r * t) x) = (A.card : ℝ) * (r * t) := by
+    have hc : (A.card : ℝ) * (r * t) = ∑ _v ∈ A, r * t := by simp
+    rw [hc]
+    simp [A, Finset.sum_filter, Set.indicator]
+  rw [hsum]
+  apply capacity expand he hl (mul_nonneg hr ht) gap rate
+  intro i
+  let H := Finset.univ.filter fun j => l ≤ Q i x j
+  have hsub : A.image (q i) ⊆ H.image (tailWord p) := by
+    intro y hy'
+    obtain ⟨v, hv, rfl⟩ := Finset.mem_image.mp hy'
+    obtain ⟨j, hj, hj'⟩ := Set.mem_iUnion.mp (Set.mem_iInter.mp (Finset.mem_filter.mp hv).2 i)
+    exact Finset.mem_image.mpr ⟨j, Finset.mem_filter.mpr ⟨Finset.mem_univ _, hj'⟩, hj⟩
+  calc
+    _ ≤ (H.card : ℝ) * l := mul_le_mul_of_nonneg_right
+      (Nat.cast_le.mpr ((Finset.card_le_card hsub).trans Finset.card_image_le)) hl.le
+    _ = ∑ _j ∈ H, l := by simp
+    _ ≤ ∑ j ∈ H, Q i x j := Finset.sum_le_sum fun j hj => (Finset.mem_filter.mp hj).2
+    _ ≤ ∑ j, Q i x j := Finset.sum_le_sum_of_subset_of_nonneg (Finset.subset_univ _)
+      (fun j _ _ => (hq i).nonneg x j)
+    _ = 1 := (hq i).total x
+
+theorem expanding_bound {e u : ℕ} (he : 1 < (e : ℝ)) (hu : 0 < u)
+    (hy : Measurable Y) {a : Fin 2} (ha : stage a p) (hp : (4 * e + 2) * u ≤ p)
+    {l r t b : ℝ} (hl : 0 < l) (hr : 0 ≤ r) (ht : 0 ≤ t)
+    (gap : (e : ℝ) < ((e : ℝ) - 1) * width u p * l)
+    (rate : (e : ℝ) * (r * t) ≤ ((e : ℝ) - 1) * l * b) :
+    fairCoin.real {z | (∀ i : Fin (degree e u), l ≤ projectedMass (e := e) (u := u) Y a i p z) ∧
+      actual Y p z ≤ r ∧ actual Y (p + p) z ≤ t} ≤ b := by
+  have he' : 0 < e := by exact_mod_cast (show (0 : ℝ) < e by linarith)
+  exact counting hy (fun i v => (perm he' hu i p v).1) (expands he' hu hp)
+    (fun i => prefixBits (p + p) ∘ act e u a i false)
+    (fun i => (measurable_prefixBits _).comp (preserves_act he' hu a i false).measurable)
+    (fun i z => congrArg Prod.fst (block_act he' hu ha i z)) he hl hr ht gap rate
 
 end Martin.RandomSlice.Prediction
