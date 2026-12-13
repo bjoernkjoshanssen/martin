@@ -130,3 +130,6 @@ import Martin
 #check Martin.RandomSlice.Expansion.Action.projected_concentration
 #print axioms Martin.RandomSlice.Prediction.list_bound
 #print axioms Martin.RandomSlice.Prediction.expanding_bound
+#print axioms Martin.RandomSlice.Prediction.vanishing_deficit
+#print axioms Martin.RandomSlice.Prediction.sharp_regimes
+#check Martin.RandomSlice.Prediction.sharp_regimes

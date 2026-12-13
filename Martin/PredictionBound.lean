@@ -89,7 +89,7 @@ private theorem two_extensions (hy : Measurable Y) (v : Block p)
           blockLaw Y p (p + p) a.2 a.1) :=
         measurable_from_prod_countable_right (blockLaw_spec hy p (p + p)).measurable
       exact h.comp (measurable_fst.prodMk mg)
-    exact ((mg hd).inter (measurableSet_eq_fun 
+    exact ((mg hd).inter (measurableSet_eq_fun
       ((measurable_of_finite (tailWord p)).comp measurable_fst)
       measurable_const)).inter (measurableSet_le hm measurable_const)
   let w : Word (p + p) := fun i => v.2 ⟨i, by omega⟩
@@ -124,7 +124,6 @@ theorem list_bound (hy : Measurable Y)
   unfold F at h
   simp_rw [integral_indicator_const _ (measurable_observation hy p (hd _))] at h
   simpa using h
-
 
 /-- Real-valued version of the small-image argument, with the mass
 cutoff kept multiplicatively so that no rounding of list sizes is needed. -/
@@ -234,7 +233,6 @@ theorem expanding_bound {e u : ℕ} (he : 1 < (e : ℝ)) (hu : 0 < u)
     (fun i => prefixBits (p + p) ∘ act e u a i false)
     (fun i => (measurable_prefixBits _).comp (preserves_act he' hu a i false).measurable)
     (fun i z => congrArg Prod.fst (block_act he' hu ha i z)) he hl hr ht gap rate
-
 
 private theorem parameters {δ : ℝ} (hd : 0 < δ) :
     ∃ (e : ℕ) (b : ℝ), 2 ≤ (e : ℝ) ∧ b < 1 ∧
@@ -355,5 +353,69 @@ private theorem squeeze {e u : ℕ} {a : Fin 2} (hy : Measurable Y)
   change fairCoin.real V < η at h₂
   linarith [measureReal_union_le (μ := fairCoin) G U,
     measureReal_union_le (μ := fairCoin) (G ∪ U) V]
+
+/-- Proposition 7. Linear gain forces the absolute residual uncertainty
+to tend to zero, without dividing by the block length. -/
+theorem vanishing_deficit {f : Oracle → Oracle} (hf : Measurable f)
+    (hi : TuringInvariant f) (x : Oracle) {d : ℕ → ℝ}
+    (hd : ∀ j, d j ≤ (2 : ℝ) ^ j) (ho : Ordinary (fun z => f (join x z)) d)
+    {c : ℝ} (hc : 0 < c) (hlin : ∃ n, ∀ j ≥ n, c * 2 ^ j ≤ d j) :
+    Filter.Tendsto (fun j => (2 : ℝ) ^ j - d j) Filter.atTop (nhds 0) := by
+  let Y := fun z => f (join x z)
+  have hy : Measurable Y := hf.comp (measurable_join measurable_const measurable_id)
+  obtain ⟨n, hn⟩ := hlin
+  rw [Metric.tendsto_atTop]
+  intro ε hε
+  let δ := ε / 4
+  have hδ : 0 < δ := by unfold δ; positivity
+  obtain ⟨e, b, he, hb, rate⟩ := parameters hδ
+  have he' : 0 < e := by exact_mod_cast (show (0 : ℝ) < e by linarith)
+  obtain ⟨u, m, hu, room⟩ := enough_room hc δ
+  let η := (1 - b) / ((degree e u : ℝ) + 2) / 2
+  have hη : 0 < η := by unfold η; have := sub_pos.mpr hb; positivity
+  have hsmall : b + ((degree e u : ℝ) + 2) * η < 1 := by
+    unfold η
+    have h : 0 < (degree e u : ℝ) + 2 := by positivity
+    field_simp
+    linarith
+  obtain ⟨k, hk⟩ := ho η δ hη hδ
+  obtain ⟨l, hl⟩ := projected_concentration hf hi x ho he' hu hη hδ
+  refine ⟨n + m + k + l + (4 * e + 2) * u + 1, ?_⟩
+  rintro (_ | j) hj
+  · omega
+  have hj' : j < (2 : ℕ) ^ j := by
+    clear hj
+    induction j with
+    | zero => norm_num
+    | succ j ih => rw [pow_succ]; omega
+  obtain ⟨a, ha⟩ := dyadic_stage j
+  let p := (2 : ℕ) ^ j
+  have hpow : (2 : ℕ) ^ (j + 1) = p + p := by rw [pow_succ, Nat.mul_two]
+  have hcast : (↑(p + p : ℕ) : ℝ) = 2 ^ (j + 1) := by rw [← hpow]; norm_cast
+  have hlin' : c * (p : ℝ) ≤ d j := by
+    simpa [p] using hn j (by omega)
+  have hr := room p (by unfold p; omega) _ hlin'
+  have h := squeeze (d' := d (j + 1)) hy he hu ha (by omega) hsmall hr
+    (rate (p - d j)) (by simpa [p, Y] using hk j (by omega)) (by
+      have h₂ := hk (j + 1) (by omega)
+      rw [hpow, ← hcast] at h₂
+      exact h₂) (fun i => by simpa [p, Y] using hl j (by omega) a ha i)
+  rw [Real.dist_eq, sub_zero, abs_of_nonneg (sub_nonneg.mpr (hd _)), ← hcast]
+  change (↑(p + p : ℕ) : ℝ) - d (j + 1) < 4 * δ at h
+  unfold δ at h
+  linarith
+
+/-- The two regimes of Lemma 5 sharpen to zero gain or full gain,
+in each case up to an absolute error tending to zero. -/
+theorem sharp_regimes {f : Oracle → Oracle} (hf : Measurable f) (hi : TuringInvariant f)
+    (x : Oracle) :
+    ∃ d : ℕ → ℝ, (∀ j, d j ∈ Set.Icc 0 (2 ^ j : ℝ)) ∧
+      Ordinary (fun z => f (join x z)) d ∧
+      (Filter.Tendsto d Filter.atTop (nhds 0) ∨
+        Filter.Tendsto (fun j => (2 : ℝ) ^ j - d j) Filter.atTop (nhds 0)) := by
+  obtain ⟨d, hd, ho, _, h⟩ := gain_regimes hf hi x
+  refine ⟨d, hd, ho, h.imp_right ?_⟩
+  rintro ⟨c, hc, hlin⟩
+  exact vanishing_deficit hf hi x (fun j => (hd j).2) ho hc hlin
 
 end Martin.RandomSlice.Prediction
