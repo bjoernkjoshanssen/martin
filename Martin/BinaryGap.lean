@@ -388,8 +388,9 @@ theorem shear_preserves (s : Move) : MeasurePreserving (shear s) fairCoin fairCo
     intro i
     by_cases h : active s i
     · simp only [shear, h, ite_true]
-      exact (measurable_of_finite (fun p : Bool × Bool => Bool.xor p.1 p.2)).comp
-        ((measurable_pi_apply i).prodMk (measurable_pi_apply _))
+      have hp : Measurable (fun z : Oracle => (z i, z (i - lag s.2))) :=
+        (measurable_pi_apply i).prodMk (measurable_pi_apply _)
+      exact (measurable_of_finite (fun p : Bool × Bool => Bool.xor p.1 p.2)).comp hp
     · simp only [shear, h, ite_false]
       exact measurable_pi_apply _
   refine ⟨hm, ?_⟩
