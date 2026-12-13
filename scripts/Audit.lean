@@ -137,3 +137,4 @@ import Martin
 #print axioms Martin.RandomSlice.Prediction.forecast_128
 #print axioms Martin.RandomSlice.Prediction.dichotomy_of_noFlatSlice
 #check Martin.RandomSlice.Prediction.dichotomy_of_noFlatSlice
+#print axioms Martin.RandomSlice.Escape.mass_escape
