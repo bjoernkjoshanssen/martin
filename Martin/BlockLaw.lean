@@ -108,12 +108,12 @@ theorem blockMass_pos {Y : Oracle → Oracle} (hy : Measurable Y) (p m : ℕ) :
 relabel both the observations and the outcomes. -/
 theorem Conditioning.Law.pullback {Ω X I : Type*} [MeasurableSpace Ω]
     [MeasurableSpace X] [Fintype I] {μ : MeasureTheory.Measure Ω} [IsFiniteMeasure μ]
-    {A B : Ω → X} {V : Ω → I} {P : X → I → ℝ}
+    {A B : Ω → X} {V U : Ω → I} {P : X → I → ℝ}
     (hp : Law μ A V P) {T : Ω → Ω} (ht : MeasurePreserving T μ μ)
     (e : X ≃ X) (he : Measurable e) (hi : Measurable e.symm)
     (d : I ≃ I) (hb : Measurable B) (ha : ∀ z, e (B z) = A (T z))
-    (hv : ∀ z, d (V z) = V (T z)) :
-    Law μ B V (fun x j => P (e x) (d j)) where
+    (hv : ∀ z, d (U z) = V (T z)) :
+    Law μ B U (fun x j => P (e x) (d j)) where
   measurable j := (hp.measurable (d j)).comp he
   nonneg _ _ := hp.nonneg _ _
   total x := (Equiv.sum_comp d (P (e x))).trans (hp.total _)
@@ -121,14 +121,19 @@ theorem Conditioning.Law.pullback {Ω X I : Type*} [MeasurableSpace Ω]
     simp_rw [ha]
     exact ht.integrable_comp_of_integrable (hp.integrable (d j))
   observation := hb
-  outcomes := hp.outcomes
+  outcomes j := by
+    have hv' : {z | U z = j} = T ⁻¹' {z | V z = d j} := by
+      ext z
+      simp [← hv z]
+    rw [hv']
+    exact ht.measurable (hp.outcomes _)
   conditional j S hs := by
     let R := e.symm ⁻¹' S
     have hr : MeasurableSet R := hi hs
     have ha' : B ⁻¹' S = T ⁻¹' (A ⁻¹' R) := by
       ext z
       simp [R, ← ha z]
-    have hv' : {z | V z = j} = T ⁻¹' {z | V z = d j} := by
+    have hv' : {z | U z = j} = T ⁻¹' {z | V z = d j} := by
       ext z
       simp [← hv z]
     have hm := (hp.measurable (d j)).comp hp.observation
@@ -163,7 +168,7 @@ theorem blockGain_invariance {Y T : Oracle → Oracle} (hy : Measurable Y)
   have hobs (z) : e (observation (Y ∘ T) p z) = observation Y p (T z) :=
     Prod.ext (ha z) rfl
   have hp := blockLaw_spec hy p m
-  have hq := hp.pullback ht e hem hei d (measurable_observation (hy.comp ht.measurable) p)
+  have hq := hp.pullback (U := prefixBits m) ht e hem hei d (measurable_observation (hy.comp ht.measurable) p)
     hobs hd
   let r := fun w : Word p => fun i : Fin n => w (Fin.castLE hnp i)
   have h := hn (prefixBits p) r (measurable_of_finite r) (fun _ => rfl)
