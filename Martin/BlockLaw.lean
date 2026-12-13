@@ -330,7 +330,7 @@ theorem slice_clipped_displacement {f : Oracle → Oracle} (hf : Measurable f)
     ∃ n, ∀ p ≥ n, ∀ m i, PermutesPrefix (T i) p → PermutesPrefix (T i) m →
       ∀ c : ℝ, let H := blockGain (fun z => f (join b z)) p m;
         (∫ z, (clip c (H z) - clip c (H (T i z))) ^ 2 ∂fairCoin) < ε := by
-  letI := Fintype.ofFinite ι
+  let := Fintype.ofFinite ι
   let Y := fun z => f (join b z)
   have hy : Measurable Y := hf.comp (measurable_join measurable_const measurable_id)
   let τ := Real.sqrt (ε / 2)
