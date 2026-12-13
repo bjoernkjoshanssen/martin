@@ -405,3 +405,27 @@ the direct quantitative-range-bound and Fubini route to the cone conclusion.
 - Sven Manthe, [*A formalization of Borel determinacy in Lean*](https://arxiv.org/abs/2502.03432).
 
 Code is distributed under the Apache-2.0 license in [LICENSE](LICENSE).
+
+## Random slices and the meaning of `d`
+
+In [`Blocks.gain_regimes`](Martin/Projection.lean), first fix the Turing invariant
+map $f$ and a base $b$ (called `x` in the theorem). Draw a fair coin sequence
+$Z$ and observe $Y=f(b\oplus Z)$. At $p=2^j$, write $U$ for the first $p$ bits
+of $Z$ and $V$ for the next $p$. Let $q(u,y,v)$ be the conditional probability
+of $V=v$ given $(U,Y)=(u,y)$. The **realized gain** is
+
+$$H_j=p+\log_2 q(U,Y,V).$$
+
+The term $p$ comes from comparing with the probability $2^{-p}$ before
+seeing $Y$. In Lean, `actual Y p z` evaluates the conditional mass at sample
+`z` and `bits p` converts it to gain. The definition `Ordinary Y d` says
+$H_j-d_j\to 0$ in probability. The sequence $d$ depends on $f$ and $b$
+but is fixed before sampling $Z$. For example, a constant map gives gain
+zero, while the identity reveals every bit and gives gain $p$.
+
+[Concentration.lean](Martin/Concentration.lean) chooses a centre $c$ with
+$\mathbb E[\max(-1,\min(1,H_j-c))]=0$ and takes $d_j=\max(0,c)$.
+This construction does not require identifying $d_j$ with the mean gain.
+The theorem gives either $d_j\to 0$ or an eventual positive lower bound
+on $d_j/2^j$. In the second case the prediction argument aims to show
+that the remaining uncertainty $2^j-d_j$ tends to zero.

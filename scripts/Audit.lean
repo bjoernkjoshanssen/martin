@@ -111,3 +111,4 @@ import Martin
 #print axioms Martin.RandomSlice.Blocks.read_concentration
 #print axioms Martin.RandomSlice.Blocks.gain_regimes
 #check Martin.RandomSlice.Blocks.gain_regimes
+#print axioms Martin.RandomSlice.Expansion.hits_bound

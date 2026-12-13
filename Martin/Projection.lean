@@ -306,7 +306,13 @@ theorem projected_of_ordinary {f : Oracle → Oracle} (hf : Measurable f)
     (reads_target ha b)
 
 /-- Lemma 5. At lengths 2^j the gain centres either tend to zero
-or are eventually bounded below by a fixed positive fraction of 2^j. -/
+or are eventually bounded below by a fixed positive fraction of 2^j.
+
+For each fixed f and base x, the observation is Y z = f (join x z).
+At p = 2^j, 'actual Y p z' evaluates the conditional mass of the realized
+next p bits given Y and the first p bits. 'Ordinary' says that p plus the
+base-two logarithm of this mass differs from d j by o(1) in probability.
+The centres may depend on f and x but do not depend on the sample z. -/
 theorem gain_regimes {f : Oracle → Oracle} (hf : Measurable f) (hi : TuringInvariant f)
     (x : Oracle) :
     ∃ d : ℕ → ℝ, (∀ j, d j ∈ Set.Icc 0 (2 ^ j : ℝ)) ∧
