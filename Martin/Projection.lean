@@ -233,8 +233,12 @@ def Ordinary (Y : Oracle → Oracle) (d : ℕ → ℝ) : Prop :=
 
 private theorem measurable_actual_bits {Y : Oracle → Oracle} (hy : Measurable Y) (j : ℕ) :
     Measurable (fun z => bits (2 ^ j) (actual Y (2 ^ j) z)) := by
-  simpa only [blockGain, Nat.add_sub_cancel_left, Nat.cast_pow, Nat.cast_ofNat, bits, actual]
-    using measurable_blockGain hy (2 ^ j) (2 ^ j + 2 ^ j)
+  have h : (fun z => bits (2 ^ j) (actual Y (2 ^ j) z)) =
+      blockGain Y (2 ^ j) (2 ^ j + 2 ^ j) := by
+    funext z
+    simp only [blockGain, Nat.add_sub_cancel_left, Nat.cast_pow, Nat.cast_ofNat, bits, actual]
+  rw [h]
+  exact measurable_blockGain hy _ _
 
 /-- The cutoff is uniform over all target words read by this one map.
 It is independent of the finite permutations witnessing the relabellings. -/
