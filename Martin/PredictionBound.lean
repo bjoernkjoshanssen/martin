@@ -79,15 +79,18 @@ private theorem two_extensions (hy : Measurable Y) (v : Block p)
     fairCoin.real {z | observation Y p z ∈ D ∧ block p z = v ∧ actual Y p z ≤ r ∧
       actual Y (p + p) z ≤ t} ≤ fairCoin.real (observation Y p ⁻¹' D) * (r * t) := by
   let g := fun x : Word (p + p) × Oracle => (cut p x.1, x.2)
-  have mg : Measurable g := ((measurable_of_finite (cut p)).comp measurable_fst).prodMk measurable_snd
+  have mg : Measurable g :=
+    ((measurable_of_finite (cut p)).comp measurable_fst).prodMk measurable_snd
   let E := g ⁻¹' D ∩ {x | tailWord p x.1 = v.1} ∩
     {x | blockLaw Y p (p + p) (g x) x.1 ≤ r}
   have me : MeasurableSet E := by
     have hm : Measurable (fun x => blockLaw Y p (p + p) (g x) x.1) := by
-      have h : Measurable (fun a : Word (p + p) × (Word p × Oracle) => blockLaw Y p (p + p) a.2 a.1) :=
+      have h : Measurable (fun a : Word (p + p) × (Word p × Oracle) =>
+          blockLaw Y p (p + p) a.2 a.1) :=
         measurable_from_prod_countable_right (blockLaw_spec hy p (p + p)).measurable
       exact h.comp (measurable_fst.prodMk mg)
-    exact ((mg hd).inter (measurableSet_eq_fun ((measurable_of_finite (tailWord p)).comp measurable_fst)
+    exact ((mg hd).inter (measurableSet_eq_fun 
+      ((measurable_of_finite (tailWord p)).comp measurable_fst)
       measurable_const)).inter (measurableSet_le hm measurable_const)
   let w : Word (p + p) := fun i => v.2 ⟨i, by omega⟩
   rw [← mul_assoc]
@@ -159,7 +162,7 @@ private theorem capacity {X I J : Type} [DecidableEq J] {q : I → X → J} {K e
   apply le_of_mul_le_mul_left _ (mul_pos (sub_pos.mpr he) hl)
   calc
     _ = ((e : ℝ) - 1) * A.card * l * w := by ring
-    _ ≤ (e : ℝ) * w := mul_le_mul_of_nonneg_right (bound A (Subset.refl _) hk) hw
+    _ ≤ (e : ℝ) * w := mul_le_mul_of_nonneg_right (bound A (fun _ h => h) hk) hw
     _ ≤ _ := rate
 
 open scoped Classical in
@@ -170,7 +173,7 @@ private def heavy {I : Type} (q : I → Block p → Word p)
 
 /-- Every projected image is contained in the tails of the heavy atoms.
 The initial p bits of each projected word are allowed to be relabelled. -/
-theorem counting {I : Type} [Fintype I] {K e : ℕ}
+theorem counting {I : Type} [Finite I] {K e : ℕ}
     (hy : Measurable Y) (q : I → Block p → Word p)
     (expand : ∀ B : Finset (Block p), B.card ≤ K →
       ∃ i, e * (B.card - (B.image (q i)).card) ≤ B.card)
@@ -200,7 +203,7 @@ theorem counting {I : Type} [Fintype I] {K e : ℕ}
   have hsum : (∑ v, (D v).indicator (fun _ => r * t) x) = (A.card : ℝ) * (r * t) := by
     have hc : (A.card : ℝ) * (r * t) = ∑ _v ∈ A, r * t := by simp
     rw [hc]
-    simp [A, Finset.sum_filter, Set.indicator]
+    simp only [A, Finset.sum_filter, Set.indicator]
   rw [hsum]
   apply capacity expand he hl (mul_nonneg hr ht) gap rate
   intro i
@@ -231,5 +234,126 @@ theorem expanding_bound {e u : ℕ} (he : 1 < (e : ℝ)) (hu : 0 < u)
     (fun i => prefixBits (p + p) ∘ act e u a i false)
     (fun i => (measurable_prefixBits _).comp (preserves_act he' hu a i false).measurable)
     (fun i z => congrArg Prod.fst (block_act he' hu ha i z)) he hl hr ht gap rate
+
+
+private theorem parameters {δ : ℝ} (hd : 0 < δ) :
+    ∃ (e : ℕ) (b : ℝ), 2 ≤ (e : ℝ) ∧ b < 1 ∧
+      ∀ h : ℝ, (e : ℝ) * (Real.exp ((δ - h) * Real.log 2) * Real.exp (-3 * δ * Real.log 2)) ≤
+        ((e : ℝ) - 1) * Real.exp ((-δ - h) * Real.log 2) * b := by
+  let t := Real.exp (-δ * Real.log 2)
+  have ht : t < 1 := Real.exp_lt_one_iff.mpr
+    (mul_neg_of_neg_of_pos (by linarith) (Real.log_pos (by norm_num)))
+  let b := (1 + t) / 2
+  have hb : t < b := by unfold b; linarith
+  obtain ⟨e, he⟩ := exists_nat_gt (max 2 (b / (b - t)))
+  have he' := (div_lt_iff₀ (sub_pos.mpr hb)).mp (lt_of_le_of_lt (le_max_right _ _) he)
+  refine ⟨e, b, (le_max_left _ _).trans he.le, by unfold b; linarith, ?_⟩
+  intro h
+  have ha : (e : ℝ) * t ≤ ((e : ℝ) - 1) * b := by linarith
+  have hx : Real.exp ((δ - h) * Real.log 2) * Real.exp (-3 * δ * Real.log 2) =
+      t * Real.exp ((-δ - h) * Real.log 2) := by
+    unfold t
+    rw [← Real.exp_add, ← Real.exp_add]
+    congr 1
+    ring
+  rw [hx, ← mul_assoc]
+  exact (mul_le_mul_of_nonneg_right ha (Real.exp_pos _).le).trans_eq (by ring)
+
+private theorem enough_room {c : ℝ} (hc : 0 < c) (δ : ℝ) :
+    ∃ (u n : ℕ), 0 < u ∧ ∀ p ≥ n, ∀ d : ℝ, c * p ≤ d →
+      2 < (width u p : ℝ) * Real.exp ((-δ - (p - d)) * Real.log 2) := by
+  obtain ⟨u, hu⟩ := exists_nat_gt (2 / c)
+  have hu' : 0 < u := by exact_mod_cast (lt_trans (by positivity : (0 : ℝ) < 2 / c) hu)
+  obtain ⟨n, hn⟩ := exists_nat_gt ((2 * (δ + 2)) / c)
+  refine ⟨u, n, hu', ?_⟩
+  intro p hp d hd
+  have hbig := (div_lt_iff₀ hc).mp (hn.trans_le (Nat.cast_le.mpr hp))
+  have hdiv : 2 * (↑(p / u) : ℝ) ≤ c * p := by
+    have hm : (↑(p / u) : ℝ) * u ≤ p := by exact_mod_cast Nat.div_mul_le_self p u
+    calc
+      _ ≤ (u * c) * ↑(p / u) := mul_le_mul_of_nonneg_right
+        ((div_lt_iff₀ hc).mp hu).le (by positivity)
+      _ = c * (↑(p / u) * u) := by ring
+      _ ≤ _ := mul_le_mul_of_nonneg_left hm hc.le
+  let k := p - (p / u + 1)
+  have hk : (p : ℝ) ≤ k + ((↑(p / u) : ℝ) + 1) := by
+    exact_mod_cast (show p ≤ k + (p / u + 1) by unfold k; omega)
+  have hx : 1 < (k : ℝ) + (-δ - (p - d)) := by linarith
+  have hlog : 0 < Real.log 2 := Real.log_pos (by norm_num)
+  unfold width
+  push_cast
+  rw [← Real.log_lt_log_iff (by norm_num : (0 : ℝ) < 2) (by positivity),
+    Real.log_mul (by positivity) (by positivity), Real.log_pow, Real.log_exp]
+  exact (by linarith [mul_lt_mul_of_pos_right hx hlog] :
+    Real.log 2 < (k : ℝ) * Real.log 2 + (-δ - (p - d)) * Real.log 2)
+
+private theorem upper_mass {m k d δ : ℝ} (h : |bits k m - d| < δ) :
+    m ≤ Real.exp ((δ - (k - d)) * Real.log 2) := by
+  by_cases hm : 0 < m
+  · rw [← Real.log_le_log_iff hm (Real.exp_pos _), Real.log_exp]
+    apply (div_le_iff₀ (Real.log_pos (by norm_num : (1 : ℝ) < 2))).mp
+    unfold bits at h
+    linarith [(abs_lt.mp h).2]
+  · exact le_trans (le_of_not_gt hm) (Real.exp_pos _).le
+
+private theorem lower_mass {m k d δ : ℝ} (hm : 0 < m) (h : |bits k m - d| < δ) :
+    Real.exp ((-δ - (k - d)) * Real.log 2) ≤ m := by
+  rw [← Real.log_le_log_iff (Real.exp_pos _) hm, Real.log_exp]
+  apply (le_div_iff₀ (Real.log_pos (by norm_num : (1 : ℝ) < 2))).mp
+  unfold bits at h
+  linarith [(abs_lt.mp h).1]
+
+private theorem squeeze {e u : ℕ} {a : Fin 2} (hy : Measurable Y)
+    (he : 2 ≤ (e : ℝ)) (hu : 0 < u) (ha : stage a p) (hp : (4 * e + 2) * u ≤ p)
+    {δ η b d d' : ℝ} (hη : b + ((degree e u : ℝ) + 2) * η < 1)
+    (room : 2 < (width u p : ℝ) * Real.exp ((-δ - (p - d)) * Real.log 2))
+    (rate : (e : ℝ) * (Real.exp ((δ - (p - d)) * Real.log 2) * Real.exp (-3 * δ * Real.log 2)) ≤
+      ((e : ℝ) - 1) * Real.exp ((-δ - (p - d)) * Real.log 2) * b)
+    (h₁ : fairCoin.real {z | δ ≤ |bits p (actual Y p z) - d|} < η)
+    (h₂ : fairCoin.real {z | δ ≤ |bits (p + p : ℕ) (actual Y (p + p) z) - d'|} < η)
+    (h₃ : ∀ i : Fin (degree e u), fairCoin.real {z | δ ≤ |bits p
+      (projectedMass (e := e) (u := u) Y a i p z) - d|} < η) :
+    (↑(p + p : ℕ) : ℝ) - d' < 4 * δ := by
+  by_contra! h
+  have he' : 0 < e := by exact_mod_cast (show (0 : ℝ) < e by linarith)
+  let l := Real.exp ((-δ - (p - d)) * Real.log 2)
+  let r := Real.exp ((δ - (p - d)) * Real.log 2)
+  let t := Real.exp (-3 * δ * Real.log 2)
+  let M := projectedMass (e := e) (u := u) Y a
+  let G := {z | (∀ i, l ≤ M i p z) ∧ actual Y p z ≤ r ∧ actual Y (p + p) z ≤ t}
+  let U := {z | δ ≤ |bits p (actual Y p z) - d|}
+  let V := {z | δ ≤ |bits (p + p : ℕ) (actual Y (p + p) z) - d'|}
+  let W := fun i => {z | δ ≤ |bits p (M i p z) - d|}
+  have hg : fairCoin.real G ≤ b := by
+    apply expanding_bound (by linarith : 1 < (e : ℝ)) hu hy ha hp (Real.exp_pos _)
+      (Real.exp_pos _).le (Real.exp_pos _).le _ rate
+    rw [mul_assoc]
+    linarith [mul_lt_mul_of_pos_left room (by linarith : 0 < (e : ℝ) - 1)]
+  have hw : fairCoin.real (⋃ i, W i) ≤ (degree e u : ℝ) * η := by
+    refine (measureReal_iUnion_fintype_le W).trans ?_
+    simpa using Finset.sum_le_sum (s := Finset.univ) (fun i _ => (h₃ i).le)
+  have pos (i : Fin (degree e u)) : ∀ᵐ z ∂fairCoin, 0 < M i p z :=
+    (law_mass (measurable_observation hy p) ((measurable_prefixBits (p + p)).comp
+      (preserves_act he' hu a i false).measurable)).realized_pos
+  have cover : G ∪ U ∪ V ∪ (⋃ i, W i) =ᵐ[fairCoin] Set.univ := by
+    filter_upwards [ae_all_iff.mpr pos] with z hz
+    refine ⟨fun _ => trivial, fun _ => ?_⟩
+    by_cases hw' : z ∈ ⋃ i, W i
+    · exact Or.inr hw'
+    by_cases hv : z ∈ V
+    · exact Or.inl (Or.inr hv)
+    by_cases hu' : z ∈ U
+    · exact Or.inl (Or.inl (Or.inr hu'))
+    refine Or.inl (Or.inl (Or.inl ⟨fun i => lower_mass (hz i) (lt_of_not_ge ?_),
+      upper_mass (lt_of_not_ge hu'), (upper_mass (lt_of_not_ge hv)).trans ?_⟩))
+    · exact fun hi => hw' (Set.mem_iUnion.mpr ⟨i, hi⟩)
+    · apply Real.exp_le_exp.mpr
+      exact mul_le_mul_of_nonneg_right (by linarith) (Real.log_pos (by norm_num)).le
+  have hall := measureReal_union_le (μ := fairCoin) (G ∪ U ∪ V) (⋃ i, W i)
+  rw [measureReal_congr cover, probReal_univ] at hall
+  change fairCoin.real U < η at h₁
+  change fairCoin.real V < η at h₂
+  linarith [measureReal_union_le (μ := fairCoin) G U,
+    measureReal_union_le (μ := fairCoin) (G ∪ U) V]
 
 end Martin.RandomSlice.Prediction
