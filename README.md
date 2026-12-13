@@ -426,6 +426,8 @@ zero, while the identity reveals every bit and gives gain $p$.
 [Concentration.lean](Martin/Concentration.lean) chooses a centre $c$ with
 $\mathbb E[\max(-1,\min(1,H_j-c))]=0$ and takes $d_j=\max(0,c)$.
 This construction does not require identifying $d_j$ with the mean gain.
+The theorem `Ordinary.asymptotic_unique` shows that for the same observation,
+any two sequences satisfying `Ordinary` differ by $o(1)$ in absolute terms.
 The theorem gives either $d_j\to 0$ or an eventual positive lower bound
 on $d_j/2^j$. In the second case the prediction argument aims to show
 that the remaining uncertainty $2^j-d_j$ tends to zero.

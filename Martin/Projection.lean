@@ -231,6 +231,37 @@ def Ordinary (Y : Oracle → Oracle) (d : ℕ → ℝ) : Prop :=
   ∀ η δ : ℝ, 0 < η → 0 < δ → ∃ n, ∀ j ≥ n,
     fairCoin.real {z | δ ≤ |bits (2 ^ j) (actual Y (2 ^ j) z) - d j|} < η
 
+/-- For a fixed observation, any two sequences of concentration centres
+agree up to an error tending to zero, even without normalization by 2^j. -/
+theorem Ordinary.asymptotic_unique {Y : Oracle → Oracle} {d d' : ℕ → ℝ}
+    (h : Ordinary Y d) (h' : Ordinary Y d') :
+    Filter.Tendsto (fun j => d j - d' j) Filter.atTop (nhds (0 : ℝ)) := by
+  rw [Metric.tendsto_atTop]
+  intro ε he
+  obtain ⟨n, hn⟩ := h (1 / 2) (ε / 2) (by norm_num) (half_pos he)
+  obtain ⟨m, hm⟩ := h' (1 / 2) (ε / 2) (by norm_num) (half_pos he)
+  refine ⟨max n m, ?_⟩
+  intro j hj
+  rw [Real.dist_eq, sub_zero]
+  let H := fun z => bits (2 ^ j) (actual Y (2 ^ j) z)
+  let U := {z | ε / 2 ≤ |H z - d j|}
+  let V := {z | ε / 2 ≤ |H z - d' j|}
+  have hu : fairCoin.real U < 1 / 2 := hn j ((le_max_left _ _).trans hj)
+  have hv : fairCoin.real V < 1 / 2 := hm j ((le_max_right _ _).trans hj)
+  by_contra! hfar
+  have cover : Set.univ ⊆ U ∪ V := by
+    intro z _
+    by_cases hz : ε / 2 ≤ |H z - d j|
+    · exact Or.inl hz
+    right
+    change ε / 2 ≤ |H z - d' j|
+    have ht := abs_sub_le (d j) (H z) (d' j)
+    rw [abs_sub_comm (d j) (H z)] at ht
+    linarith
+  have hub := (measureReal_mono (μ := fairCoin) cover).trans (measureReal_union_le _ _)
+  rw [probReal_univ] at hub
+  linarith
+
 private theorem measurable_actual_bits {Y : Oracle → Oracle} (hy : Measurable Y) (j : ℕ) :
     Measurable (fun z => bits (2 ^ j) (actual Y (2 ^ j) z)) := by
   have h : (fun z => bits (2 ^ j) (actual Y (2 ^ j) z)) =
