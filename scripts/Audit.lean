@@ -135,3 +135,5 @@ import Martin
 #check Martin.RandomSlice.Prediction.sharp_regimes
 #print axioms Martin.RandomSlice.Prediction.forecast_dyadic
 #print axioms Martin.RandomSlice.Prediction.forecast_128
+#print axioms Martin.RandomSlice.Prediction.dichotomy_of_noFlatSlice
+#check Martin.RandomSlice.Prediction.dichotomy_of_noFlatSlice

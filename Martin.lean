@@ -21,6 +21,7 @@ public import Martin.Expansion
 public import Martin.ExpansionSearch
 public import Martin.ExpansionAction
 public import Martin.PredictionBound
+public import Martin.SlicePrediction
 public import Martin.MeasurableCountableToOne
 public import Martin.MeasurableBinaryDeterminacy
 

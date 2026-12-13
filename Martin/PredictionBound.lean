@@ -451,7 +451,7 @@ private theorem majority {X I : Type} [MeasurableSpace X] [Fintype I]
     Measurable.ite (measurableSet_lt measurable_const (hm i)) measurable_const measurable_const
   refine ⟨pick ∘ flags, (measurable_of_finite pick).comp mf, ?_⟩
   intro x i hi
-  have h : ∃ j, flags x j = true := ⟨i, by simp [flags, hi]⟩
+  have h : ∃ j, flags x j = true := ⟨i, by simp only [flags, ite_eq_left hi]⟩
   have hj : 1 / 2 < P x h.choose := by simpa [flags] using h.choose_spec
   change pick (flags x) = i
   rw [show pick (flags x) = h.choose by simp only [pick, dite_eq_left h]]
