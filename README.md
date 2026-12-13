@@ -1,5 +1,7 @@
 # Martin's Conjecture: the countable-to-one case
 
+[![Palomar](https://data.palomar-registry.org/badges/PALOMAR-2026-12-11-000059.svg)](https://palomar-registry.org/entry?id=PALOMAR-2026-12-11-000059)
+
 This Lean 4 project formalizes the following consequence of the quantitative
 argument in Tomasz Steifer's [preprint](https://arxiv.org/abs/2612.13960):
 
@@ -47,7 +49,7 @@ and audit commands are given below.
 
 ### Extension beyond Borel maps
 
-The supplementary theorem
+The extension theorem
 `Martin.countableToOne_partOne_of_local_determinacy` proves the cone conclusion
 for **universally measurable**, countable-to-one, Turing-invariant maps,
 assuming determinacy of the binary game with the particular payoff
@@ -65,8 +67,16 @@ The [extension account](docs/MeasurableExtension.md) gives the exact statement,
 proof, and foundational scope. ZF + DC + AD supplies the hypotheses in
 ordinary mathematics, but that set-theoretic implication is not formalized
 here. The theorem has explicit local assumptions and introduces no global
-AD axiom. The root Palomar challenge and comparator continue to select the
-unconditional Borel theorem.
+AD axiom.
+
+For an independent Mathlib-only statement, the theorem
+`Martin.countableToOne_partOne_of_binaryDeterminacy` exposes the game hypothesis
+as `BinaryDetermined`: one player has a total strategy on finite binary
+histories that wins every play following it. The native game-library
+determinacy hypothesis implies this explicit form, and the original API
+remains available. The root Palomar challenge selects both the original Borel
+theorem and this extension, with all regularity and game hypotheses stated
+explicitly.
 
 `scripts/AuditMeasurable.lean` enforces the standard-axiom reports for the new
 principal declarations, and the Lean workflow builds and checks the extension.
@@ -120,6 +130,7 @@ principal declarations, and the Lean workflow builds and checks the extension.
 | Effective play from a coded strategy and opponent | `Determinacy.play_reduces_join`, `Determinacy.opponent_reduces_play` | Actual Turing reductions |
 | Martin's Borel cone theorem | `borelConeTheorem` | Derived from Borel determinacy and effective play |
 | Borel countable-to-one Part I | `countableToOne_partOne` | Main theorem; only the hypotheses on the function |
+| Universally measurable countable-to-one Part I | `countableToOne_partOne_of_binaryDeterminacy` | Cone conclusion under explicit determinacy of the above-identity payoff |
 
 For the final cone deduction, the checked quantitative conclusion is a lower bound of `3/4`
 on the **product space of pairs** `(u,v)` for which
@@ -267,13 +278,23 @@ or nonmembership throughout the cone above its code. This proves the Borel
 cone dichotomy. Applied to the already proved cofinal set
 `{x | x ≤_T f(x)}`, it gives a cone contained in that set.
 
-## Main theorem
+## Main theorems
 
-The selected main declaration is:
+The original Borel declaration is:
 
 ```lean
 theorem countableToOne_partOne (f : Oracle → Oracle) (hf : Measurable f)
     (hcountable : CountableToOne f) (hinv : TuringInvariant f) :
+    AboveIdentityOnCone f
+```
+
+The measurable extension has the following explicit local hypotheses:
+
+```lean
+theorem countableToOne_partOne_of_binaryDeterminacy
+    (f : Oracle → Oracle) (hf : UniversallyMeasurable f)
+    (hcountable : CountableToOne f) (hinv : TuringInvariant f)
+    (hdet : BinaryDetermined {x | Reduces x (f x)}) :
     AboveIdentityOnCone f
 ```
 
@@ -304,11 +325,11 @@ nor an external determinacy project is a Lake dependency.
 
 ## Scope and limitations
 
-The selected Palomar target is the cone conclusion for Borel countable-to-one
-invariant maps. The supplementary theorem extends the measure argument to
-universally measurable maps and assumes determinacy of their particular
-above-identity payoff. The optional almost-everywhere strengthening and the
-open cases of Martin's Conjecture are outside the selected route.
+The selected Palomar targets are the cone conclusion for Borel countable-to-one
+invariant maps and its extension to universally measurable maps under
+determinacy of their particular above-identity payoff. The optional
+almost-everywhere strengthening and the open cases of Martin's Conjecture are
+outside the selected route. A derivation in ZF + DC + AD is not formalized.
 
 The literal standard-`fairCoin` `SteiferLemma` proposition is not instantiated
 by the position-space route. The mathematical claim of a proof in ZF+DC is
@@ -318,16 +339,23 @@ formal analysis of foundational strength is claimed.
 ## Palomar submission package
 
 The repository includes a small Mathlib-only `Challenge.lean`, its proved
-`Solution.lean`, `comparator.json`, and `formalization.yaml`. The single
-advertised declaration is `PalomarMartin.countableToOne_partOne`. The
-Challenge contains one isolated theorem-template hole; the proved library
-does not import it and has no proof admissions.
+`Solution.lean`, `comparator.json`, and `formalization.yaml`. The advertised
+declarations are `PalomarMartin.countableToOne_partOne` and
+`PalomarMartin.countableToOne_partOne_of_binaryDeterminacy`. The Challenge
+contains two isolated theorem-template holes; the proved library does not
+import it and has no proof admissions.
+
+[PALOMAR-2026-12-11-000059 v1](https://palomar-registry.org/entry?id=PALOMAR-2026-12-11-000059&version=1)
+registers the original Borel result at commit
+`7f9c7073a8714f08bd471a219c4964ada9349beb`. This snapshot prepares a proposed
+version 2 retaining that result and adding the conditional measurable extension;
+it does not claim that version 2 is registered.
 
 The [Palomar preparation notes](docs/palomar.md) give the exact claim,
 verification commands, current pinned full-preflight workflow, provenance,
 and submission fields. Use a public 40-character commit covered by a passing
 full preflight. Preparation and verification are separate from Palomar
-registration; no registry identifier is claimed by this package.
+registration.
 
 ## Provenance and references
 

@@ -1,7 +1,10 @@
 {
   "challenge_module": "Challenge",
   "solution_module": "Solution",
-  "theorem_names": ["PalomarMartin.countableToOne_partOne"],
+  "theorem_names": [
+    "PalomarMartin.countableToOne_partOne",
+    "PalomarMartin.countableToOne_partOne_of_binaryDeterminacy"
+  ],
   "definition_names": [],
   "permitted_axioms": ["propext", "Quot.sound", "Classical.choice"]
 }

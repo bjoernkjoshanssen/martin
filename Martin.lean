@@ -9,6 +9,7 @@ public import Martin.RangeBound
 public import Martin.BorelCountableToOne
 public import Martin.Main
 public import Martin.MeasurableCountableToOne
+public import Martin.MeasurableBinaryDeterminacy
 
 /-!
 # Martin's Conjecture: countable-to-one functions
@@ -26,4 +27,7 @@ argument to universally measurable maps, with determinacy of the single
 above-identity payoff as an explicit hypothesis. Its conull-domain predictor
 and completed-measure Fubini step reuse the same decoder and contraction.
 No global AD principle or formal set-theoretic interpretation is assumed.
+The `countableToOne_partOne_of_binaryDeterminacy` interface expresses the
+same local game hypothesis directly through total binary strategies, for
+the independent Palomar statement.
 -/
