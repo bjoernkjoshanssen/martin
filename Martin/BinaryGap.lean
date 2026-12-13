@@ -3,6 +3,9 @@ module
 public import Martin.BlockLaw
 public import Martin.Decoder.RowFlipEffective
 public import Martin.Measure.FiniteVariance
+public import Mathlib.MeasureTheory.Function.SimpleFuncDense
+public import Mathlib.MeasureTheory.OuterMeasure.BorelCantelli
+public import Mathlib.MeasureTheory.Integral.DominatedConvergence
 public import Martin.Measure.WalshExpansion
 
 /-!
@@ -430,5 +433,110 @@ theorem shear_preserves (s : Move) : MeasurePreserving (shear s) fairCoin fairCo
       (fun i _ => ht i)]
   exact (ENNReal.toReal_eq_toReal_iff' (measure_ne_top fairCoin _)
     (measure_ne_top fairCoin _)).mp heq'
+
+open Filter
+open scoped Topology ENNReal
+
+/-- Bounded Borel functions are a.e. limits of uniformly bounded tables.
+The errors in predicting the simple approximants are summable. -/
+private theorem tables {f : Oracle → ℝ} (hf : Measurable f) (hb : ∀ z, |f z| ≤ 1) :
+    ∃ F : ℕ → Oracle → ℝ, (∀ n, Measurable (F n)) ∧ (∀ n z, |F n z| ≤ 1) ∧
+      (∀ n, ∃ (J : Finset ℕ) (g : (J → Bool) → ℝ), ∀ z, F n z = g (J.restrict z)) ∧
+      ∀ᵐ z ∂fairCoin, Tendsto (fun n => F n z) atTop (𝓝 (f z)) := by
+  classical
+  let K := Set.Icc (-1 : ℝ) 1
+  have h₀ : (0 : ℝ) ∈ K := by constructor <;> norm_num
+  let a := SimpleFunc.approxOn f hf K 0 h₀
+  let v := fun n z => (⟨a n z, (a n).mem_range_self z⟩ : (a n).range)
+  have mv (n) : Measurable (v n) := (a n).measurable.subtype_mk _
+  choose N t ht using fun n => exists_countableTable_error_lt (μ := fairCoin) (mv n)
+    (show (0 : ℝ) < (1 / 2) ^ n by positivity)
+  let F := fun n z => (tableEval (t n) z).val
+  refine ⟨F, fun n => measurable_subtype_coe.comp (measurable_tableEval _), ?_, ?_, ?_⟩
+  · intro n z
+    obtain ⟨y, hy⟩ := SimpleFunc.mem_range.mp (tableEval (t n) z).property
+    change |(tableEval (t n) z).val| ≤ 1
+    rw [← hy]
+    exact abs_le.mpr (SimpleFunc.approxOn_mem hf h₀ n y)
+  · intro n
+    let J := Finset.range (N n)
+    let e := fun i : Fin (N n) => (⟨i.val, Finset.mem_range.mpr i.isLt⟩ : J)
+    exact ⟨J, fun w => (t n (fun i => w (e i))).val, fun _ => rfl⟩
+  · let E := fun n => {z | tableEval (t n) z ≠ v n z}
+    have hfin : (∑' n, fairCoin (E n)) ≠ ∞ := by
+      have hh : Summable (fun n => fairCoin.real (E n)) :=
+        Summable.of_nonneg_of_le (fun _ => measureReal_nonneg) (fun n => (ht n).le)
+          (summable_geometric_of_lt_one (by norm_num : (0 : ℝ) ≤ 1 / 2) (by norm_num))
+      exact (ENNReal.summable_toReal_iff (fun n => measure_ne_top fairCoin (E n))).mp hh
+    filter_upwards [ae_eventually_notMem hfin] with z hz
+    apply (SimpleFunc.tendsto_approxOn hf h₀ (subset_closure (abs_le.mp (hb z)))).congr'
+    exact hz.mono fun n hn => congrArg Subtype.val (not_not.mp hn).symm
+
+noncomputable def drift (f : Oracle → ℝ) (T : Oracle → Oracle) : ℝ :=
+  ∫ z, (f z - f (T z)) ^ 2 ∂fairCoin
+
+noncomputable def variance (f : Oracle → ℝ) : ℝ :=
+  ∫ z, (f z - ∫ x, f x ∂fairCoin) ^ 2 ∂fairCoin
+
+private theorem bounded_sq_limit {G : ℕ → Oracle → ℝ} {g : Oracle → ℝ}
+    (hm : ∀ n, Measurable (G n)) (hb : ∀ n z, |G n z| ≤ 2)
+    (hl : ∀ᵐ z ∂fairCoin, Tendsto (fun n => G n z) atTop (𝓝 (g z))) :
+    Tendsto (fun n => ∫ z, G n z ^ 2 ∂fairCoin) atTop (𝓝 (∫ z, g z ^ 2 ∂fairCoin)) := by
+  refine tendsto_integral_of_dominated_convergence (fun _ => (4 : ℝ))
+    (fun n => ((hm n).pow_const 2).aestronglyMeasurable) (integrable_const _) ?_
+    (hl.mono fun _ hz => hz.pow 2)
+  intro n
+  exact Filter.Eventually.of_forall fun z => by
+    rw [Real.norm_eq_abs, abs_of_nonneg (sq_nonneg _)]
+    nlinarith [abs_le.mp (hb n z)]
+
+private theorem table_gap {f : Oracle → ℝ} (hi : Integrable f fairCoin)
+    {J : Finset ℕ} {g : (J → Bool) → ℝ} (hg : ∀ z, f z = g (J.restrict z)) :
+    variance f ≤ 6 * (∑ s : Move, drift f (shear s)) +
+      3 / 4 * ∑ i : Fin 3, drift f (flip i) := by
+  let m := ∫ z, f z ∂fairCoin
+  have he (z : Oracle) : g (J.restrict z) = f z := (hg z).symm
+  have hz : (∫ z, g (J.restrict z) - m ∂fairCoin) = 0 := by
+    simp_rw [he]
+    rw [integral_sub hi (integrable_const _), integral_const]
+    simp [m]
+  have h := cylinder_gap J (fun w => g w - m) hz
+  simpa only [he, sub_sub_sub_cancel_right, variance, drift, m] using h
+
+/-- Spectral gap for bounded measurable functions, in particular for the
+clipped block gains. No dimension or prefix length occurs in the constant. -/
+theorem bounded_gap {f : Oracle → ℝ} (hf : Measurable f) (hb : ∀ z, |f z| ≤ 1) :
+    variance f ≤ 6 * (∑ s : Move, drift f (shear s)) +
+      3 / 4 * ∑ i : Fin 3, drift f (flip i) := by
+  obtain ⟨F, hm, hF, hc, hl⟩ := tables hf hb
+  have hn (n) (z) : ‖F n z‖ ≤ 1 := by rw [Real.norm_eq_abs]; exact hF n z
+  have hi (n) : Integrable (F n) fairCoin :=
+    Integrable.of_bound (hm n).aestronglyMeasurable 1 (Filter.Eventually.of_forall (hn n))
+  have hmean : Tendsto (fun n => ∫ z, F n z ∂fairCoin) atTop (𝓝 (∫ z, f z ∂fairCoin)) :=
+    tendsto_integral_of_dominated_convergence (fun _ => (1 : ℝ))
+      (fun n => (hm n).aestronglyMeasurable) (integrable_const _)
+      (fun n => Filter.Eventually.of_forall (hn n)) hl
+  have bound (x y : ℝ) (hx : |x| ≤ 1) (hy : |y| ≤ 1) : |x - y| ≤ 2 := by
+    rw [abs_le] at *
+    constructor <;> linarith
+  have hv : Tendsto (fun n => variance (F n)) atTop (𝓝 (variance f)) := by
+    apply bounded_sq_limit (fun n => (hm n).sub measurable_const) _ (hl.mono fun _ h => h.sub hmean)
+    intro n z
+    apply bound _ _ (hF n z)
+    rw [← Real.norm_eq_abs]
+    simpa using norm_integral_le_of_norm_le_const
+      (μ := fairCoin) (f := F n) (Filter.Eventually.of_forall (hn n))
+  have hd (T : Oracle → Oracle) (ht : MeasurePreserving T fairCoin fairCoin) :
+      Tendsto (fun n => drift (F n) T) atTop (𝓝 (drift f T)) := by
+    apply bounded_sq_limit (fun n => (hm n).sub ((hm n).comp ht.measurable))
+      (fun n z => bound _ _ (hF n z) (hF n (T z)))
+    filter_upwards [hl, ht.quasiMeasurePreserving.ae hl] with z h h'
+    exact h.sub h'
+  have h₁ := tendsto_finsetSum Finset.univ fun s _ => hd (shear s) (shear_preserves s)
+  have h₂ := tendsto_finsetSum Finset.univ fun i _ => hd (flip i) (flip_preserves i)
+  apply le_of_tendsto_of_tendsto' hv ((h₁.const_mul 6).add (h₂.const_mul (3 / 4)))
+  intro n
+  obtain ⟨J, g, hg⟩ := hc n
+  exact table_gap (hi n) hg
 
 end Martin.RandomSlice.BinaryGap
