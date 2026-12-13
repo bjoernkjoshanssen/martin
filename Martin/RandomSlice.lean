@@ -109,4 +109,40 @@ theorem partOne_of_stable_case (hf : Measurable f) (hi : TuringInvariant f)
       (hf.comp (measurable_join measurable_const measurable_id))
       (hi.comp_join c) (stabilize hi hc))
 
+/-- A fixed oracle cannot compute a fair random real with positive probability. -/
+theorem ae_not_reduces (a : Oracle) : ∀ᵐ z ∂fairCoin, ¬ Reduces z a := by
+  rw [ae_iff]
+  simp only [not_not]
+  exact (countable_reduces a).measure_zero fairCoin
+
+theorem slice_exclusive {b a : Oracle}
+    (hc : ∀ᵐ z ∂fairCoin, Equivalent (f (join b z)) a)
+    (ha : ∀ᵐ z ∂fairCoin, Reduces (join b z) (f (join b z))) : False := by
+  obtain ⟨z, ⟨hz, hr⟩, hn⟩ := ((hc.and ha).and (ae_not_reduces a)).exists
+  exact hn (reduces_trans (reduces_join_right b z) (reduces_trans hr hz.1))
+
+theorem stable_excludes_above (hs : ContainsCone {x | Stable f x})
+    (ha : AboveIdentityOnCone f) : False := by
+  obtain ⟨c, hc⟩ := hs
+  obtain ⟨d, hd⟩ := ha
+  have h : Stable f (join c d) := hc (reduces_join_left c d)
+  apply slice_exclusive (f := f) (b := join c d) (a := f (join c d)) h
+  exact Filter.Eventually.of_forall fun z =>
+    hd (reduces_trans (reduces_join_right c d) (reduces_join_left (join c d) z))
+
+/-- Corollary 9. Only the reduction from the stable case to Part I
+uses the random-slice dichotomy. -/
+theorem partOne_iff_stable_case
+    (hd : ∀ g : Oracle → Oracle, Measurable g → TuringInvariant g → Dichotomy g) :
+    (∀ g : Oracle → Oracle, Measurable g → TuringInvariant g →
+      AboveIdentityOnCone g ∨ ConstantOnCone g) ↔
+    (∀ g : Oracle → Oracle, Measurable g → TuringInvariant g →
+      (∀ b, Stable g b) → ConstantOnCone g) := by
+  constructor
+  · intro h g hg hi hs
+    exact (h g hg hi).resolve_left
+      (stable_excludes_above (f := g) ⟨zeroOracle, fun x _ => hs x⟩)
+  · intro hs g hg hi
+    exact partOne_of_stable_case hg hi (hd g hg hi) hs
+
 end Martin.RandomSlice

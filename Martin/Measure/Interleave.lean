@@ -69,13 +69,13 @@ theorem fairCoin_join :
     rw [MeasureTheory.Measure.map_apply (measurable_join measurable_fst measurable_snd)
       (MeasurableSet.pi s.countable_toSet (fun i _ => ht i)), box,
       MeasureTheory.Measure.prod_prod,
-      MeasureTheory.Measure.infinitePi_pi _ (fun i _ => ht (e i)),
-      MeasureTheory.Measure.infinitePi_pi _ (fun i _ => ht (o i))]
+      MeasureTheory.Measure.infinitePi_pi (fun _ : ℕ => fairBit) (s := a) (t := fun i => t (e i)) (fun i _ => ht (e i)),
+      MeasureTheory.Measure.infinitePi_pi (fun _ : ℕ => fairBit) (s := b) (t := fun i => t (o i)) (fun i _ => ht (o i))]
     have ie : Function.Injective e := by intro i j h; dsimp [e] at h; omega
     have io : Function.Injective o := by intro i j h; dsimp [o] at h; omega
     rw [split, Finset.prod_union disj, Finset.prod_image ie.injOn, Finset.prod_image io.injOn]
 
-instance fairCoin_noAtoms : NoAtoms fairCoin where
+instance fairCoin_nullSingleton : NullSingletonClass fairCoin where
   measure_singleton x := by
     have bound (n : ℕ) : (fairCoin {x}).toReal ≤ (1 / 2 : ℝ) ^ n := by
       let t := fun i => ({x i} : Set Bool)
@@ -87,12 +87,12 @@ instance fairCoin_noAtoms : NoAtoms fairCoin where
         exact rfl
       have h' := ENNReal.toReal_mono (measure_ne_top _ _) h
       unfold fairCoin at h' ⊢
-      rw [MeasureTheory.Measure.infinitePi_pi _ (fun i _ => measurableSet_singleton (x i))] at h'
+      rw [MeasureTheory.Measure.infinitePi_pi (fun _ : ℕ => fairBit) (s := Finset.range n) (t := t) (fun i _ => measurableSet_singleton (x i))] at h'
       simpa [t, ENNReal.toReal_pow] using h'
     have hz : (fairCoin {x}).toReal ≤ 0 :=
       ge_of_tendsto (tendsto_pow_atTop_nhds_zero_of_lt_one (by norm_num : (0:ℝ) ≤ 1/2)
         (by norm_num)) (Filter.Eventually.of_forall bound)
-    exact (ENNReal.toReal_eq_zero_iff _).mp (le_antisymm hz ENNReal.toReal_nonneg)
-      |>.resolve_right (measure_ne_top _ _)
+    apply (ENNReal.toReal_eq_toReal_iff' (measure_ne_top _ _) (by simp)).mp
+    simpa using le_antisymm hz ENNReal.toReal_nonneg
 
 end Martin
