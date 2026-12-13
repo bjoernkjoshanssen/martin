@@ -298,7 +298,7 @@ theorem two_prediction_step {Ω : Type} [MeasurableSpace Ω]
     by_contra h
     have heq : U ∪ V ∪ W ∪ E =ᵐ[μ] Set.univ := by
       filter_upwards [hr, hs] with z hz hz'
-      exact propext ⟨fun _ => trivial, fun _ => by
+      exact ⟨fun _ => trivial, fun _ => by
         by_contra hn
         exact h ⟨z, hz, hz', hn⟩⟩
     rw [measureReal_congr heq, probReal_univ] at hu
@@ -348,5 +348,76 @@ theorem two_prediction_dichotomy {Ω : Type} [MeasurableSpace Ω]
   intro ε he
   obtain ⟨n, hn⟩ := h ε he
   exact ⟨n, fun j hj => by simpa [Real.dist_eq, abs_of_nonneg (hd j)] using hn j hj⟩
+
+namespace Blocks
+
+open Martin.Measure Conditioning
+
+/-- From four p-bit words, keep the initial word and either the third
+or the fourth word. -/
+def project (p : ℕ) (b : Bool) (w : Word (p + p + (p + p))) : Word (p + p) :=
+  fun i => if i.val < p then w ⟨i.val, by omega⟩
+    else if b then w ⟨i.val + p + p, by omega⟩ else w ⟨i.val + p, by omega⟩
+
+def known (p : ℕ) (w : Word (p + p + (p + p))) : Word (p + p) :=
+  fun i => w ⟨i.val, by omega⟩
+
+theorem identify (p : ℕ) (x : Word (p + p)) :
+    Set.InjOn (fun w => (project p false w, project p true w)) {w | known p w = x} := by
+  intro u hu v hv h
+  have h₀ : known p u = known p v := Eq.trans hu (Eq.symm hv)
+  funext j
+  by_cases ha : j.val < p + p
+  · exact congrFun h₀ ⟨j.val, ha⟩
+  by_cases hb : j.val < p + p + p
+  · let i : Fin (p + p) := ⟨j.val - p, by omega⟩
+    have hi : ¬ i.val < p := by dsimp [i]; omega
+    have he : (⟨i.val + p, by omega⟩ : Fin (p + p + (p + p))) = j :=
+      Fin.ext (by dsimp [i]; omega)
+    simpa [project, hi, he] using congrFun (congrArg Prod.fst h) i
+  · let i : Fin (p + p) := ⟨j.val - (p + p), by omega⟩
+    have hi : ¬ i.val < p := by dsimp [i]; omega
+    have he : (⟨i.val + p + p, by omega⟩ : Fin (p + p + (p + p))) = j :=
+      Fin.ext (by dsimp [i]; omega)
+    simpa [project, hi, he] using congrFun (congrArg Prod.snd h) i
+
+def target (p : ℕ) (b : Bool) := project p b ∘ prefixBits (p + p + (p + p))
+
+noncomputable def predicted (Y : Oracle → Oracle) (p : ℕ) (b : Bool) (z : Oracle) :=
+  mass fairCoin (observation Y p) (target p b) (observation Y p z) (target p b z)
+
+noncomputable def actual (Y : Oracle → Oracle) (p : ℕ) (z : Oracle) :=
+  blockLaw Y p (p + p) (observation Y p z) (prefixBits (p + p) z)
+
+theorem target_law {Y : Oracle → Oracle} (hy : Measurable Y) (p : ℕ) (b : Bool) :
+    Law fairCoin (observation Y p) (target p b)
+      (mass fairCoin (observation Y p) (target p b)) :=
+  law_mass (measurable_observation hy p)
+    ((measurable_of_finite (project p b)).comp (measurable_prefixBits _))
+
+/-- The actual double block is compared to the two predictions from the
+shorter prefix. Compatibility fixes the missing second word. -/
+theorem product_tail {Y : Oracle → Oracle} (hy : Measurable Y) (p : ℕ)
+    (t : ℝ) (ht : 0 ≤ t) :
+    fairCoin.real {z | actual Y (p + p) z ≤
+      t * (predicted Y p false z * predicted Y p true z)} ≤ t := by
+  let cut := fun w : Word (p + p) => fun i : Fin p => w ⟨i.val, by omega⟩
+  let r := fun x : Word (p + p) × Oracle => (cut x.1, x.2)
+  have mr : Measurable r := ((measurable_of_finite cut).comp measurable_fst).prodMk measurable_snd
+  let M := fun b x => mass fairCoin (observation Y p) (target p b) (r x)
+  have hm (b j) : Measurable fun x => M b x j :=
+    ((target_law hy p b).measurable j).comp mr
+  let C := fun w => {x : Word (p + p) × Oracle | known p w = x.1}
+  exact (blockLaw_spec hy (p + p) (p + p + (p + p))).product_bound
+    (M false) (M true) (hm false) (hm true)
+    (fun x => (target_law hy p false).nonneg (r x))
+    (fun x => (target_law hy p true).nonneg (r x))
+    (fun x => (target_law hy p false).total (r x))
+    (fun x => (target_law hy p true).total (r x))
+    (fun w => (project p false w, project p true w)) C
+    (fun _ => measurableSet_eq_fun measurable_const measurable_fst)
+    (fun _ => rfl) (fun x => identify p x.1) ht
+
+end Blocks
 
 end Martin.RandomSlice
