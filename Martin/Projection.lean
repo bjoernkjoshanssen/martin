@@ -161,7 +161,7 @@ private theorem relabel {a p} (hp : stage a p) (b : Bool) (n : ℕ) (hn : p ≤ 
       have h₃ : (e (e i)).val = move a b (e i) := by
         change (if h : (e i).val < p then
           (⟨move a b (e i), (move_lt hp b h).trans_le hn⟩ : Fin n) else e i).val = _
-        rw [dif_pos h₂]
+        rw [dite_eq_left h₂]
       rw [h₃, h₁, move_inv a b i]
     · have he : e i = i := by simp [e, h]
       rw [he, he]
@@ -179,20 +179,20 @@ theorem reads_target {a p} (hp : stage a p) (b : Bool) :
   · obtain ⟨e, he⟩ := relabel hp b p le_rfl
     refine ⟨e, fun z => ?_⟩
     funext i
-    rw [he, dif_pos i.isLt]
+    rw [he, dite_eq_left i.isLt]
     rfl
   · obtain ⟨d, hd⟩ := relabel hp b (p + p) (by omega)
     refine ⟨d, fun z => ?_⟩
     funext i
     rw [hd]
     by_cases h : i.val < p
-    · rw [dif_pos h]
+    · rw [dite_eq_left h]
       simp [target, project, move_lt hp b h, prefixBits, transform, reindex]
     · have hi := i.isLt
       have he : scale a i = p := scale_eq hp (by omega) (by omega)
-      rw [dif_neg h]
+      rw [dite_eq_right h]
       cases b <;> simp [target, project, h, prefixBits, transform, reindex,
-        move, he, exchange, hi, offset]
+        move, he, exchange, hi, offset, Nat.add_assoc]
 
 /-- A uniform comparison for every finite word read by a fixed map. -/
 theorem read_comparison {Y T : Oracle → Oracle} (hy : Measurable Y)
@@ -225,5 +225,92 @@ theorem read_comparison {Y T : Oracle → Oracle} (hy : Measurable Y)
     Real.log 2|
   rw [hobs, hV]
   simpa only [Set.mem_ofPred_eq, bits, actual, add_sub_add_left_eq_sub] using hz
+
+/-- Concentration on the ordinary dyadic blocks. -/
+def Ordinary (Y : Oracle → Oracle) (d : ℕ → ℝ) : Prop :=
+  ∀ η δ : ℝ, 0 < η → 0 < δ → ∃ n, ∀ j ≥ n,
+    fairCoin.real {z | δ ≤ |bits (2 ^ j) (actual Y (2 ^ j) z) - d j|} < η
+
+private theorem measurable_actual_bits {Y : Oracle → Oracle} (hy : Measurable Y) (j : ℕ) :
+    Measurable (fun z => bits (2 ^ j) (actual Y (2 ^ j) z)) := by
+  simpa only [blockGain, Nat.add_sub_cancel_left, Nat.cast_pow, Nat.cast_ofNat, bits, actual]
+    using measurable_blockGain hy (2 ^ j) (2 ^ j + 2 ^ j)
+
+/-- The cutoff is uniform over all target words read by this one map.
+It is independent of the finite permutations witnessing the relabellings. -/
+theorem read_concentration {Y T : Oracle → Oracle} {d : ℕ → ℝ}
+    (hy : Measurable Y) (ht : MeasurePreserving T fairCoin fairCoin)
+    (hr : ∀ z, Equivalent (Y z) (Y (T z))) (ho : Ordinary Y d)
+    {η δ : ℝ} (he : 0 < η) (hd : 0 < δ) :
+    ∃ n, ∀ j ≥ n, ∀ V : Oracle → Word (2 ^ j + 2 ^ j), Measurable V →
+      Reads T (2 ^ j) V →
+      fairCoin.real {z | δ ≤
+        |bits (2 ^ j) (mass fairCoin (observation Y (2 ^ j)) V
+          (observation Y (2 ^ j) z) (V z)) - d j|} < η := by
+  obtain ⟨n, hn⟩ := read_comparison hy ht hr (half_pos he) (half_pos hd)
+  obtain ⟨m, hm⟩ := ho _ _ (half_pos he) (half_pos hd)
+  refine ⟨max n m, ?_⟩
+  intro j hj V hv hV
+  have hj' : j < (2 : ℕ) ^ j := by
+    suffices ∀ k : ℕ, k < 2 ^ k from this j
+    intro k
+    induction k with
+    | zero => norm_num
+    | succ k ih => rw [pow_succ]; omega
+  let p : ℕ := 2 ^ j
+  let F := fun z => bits (2 ^ j) (mass fairCoin (observation Y p) V (observation Y p z) (V z))
+  let G := fun z => bits (2 ^ j) (actual Y p z)
+  let S := {z | δ / 2 ≤ |F z - G (T z)|}
+  let U := {z | δ / 2 ≤ |G z - d j|}
+  have hs : fairCoin.real S < η / 2 := by
+    have h := hn (2 ^ j) ((le_of_max_le_left hj).trans hj'.le) V hv hV
+    simpa only [Nat.cast_pow, Nat.cast_ofNat, S, F, G, p] using h
+  have hu : fairCoin.real U < η / 2 := hm j (le_of_max_le_right hj)
+  have mu : MeasurableSet U :=
+    measurableSet_le measurable_const (((measurable_actual_bits hy j).sub measurable_const).abs)
+  have hu' : fairCoin.real (T ⁻¹' U) < η / 2 := by
+    rw [measureReal_def, ht.measure_preimage mu.nullMeasurableSet]
+    exact hu
+  have hsub : {z | δ ≤ |F z - d j|} ⊆ S ∪ T ⁻¹' U := by
+    intro z hz
+    change δ ≤ |F z - d j| at hz
+    by_cases h : δ / 2 ≤ |F z - G (T z)|
+    · exact Or.inl h
+    right
+    change δ / 2 ≤ |G (T z) - d j|
+    linarith [abs_sub_le (F z) (G (T z)) (d j)]
+  refine lt_of_le_of_lt ((measureReal_mono hsub).trans (measureReal_union_le _ _)) ?_
+  linarith
+
+theorem projected_of_ordinary {f : Oracle → Oracle} (hf : Measurable f)
+    (hi : TuringInvariant f) (x : Oracle) {d : ℕ → ℝ}
+    (ho : Ordinary (fun z => f (join x z)) d) :
+    Projected (fun z => f (join x z)) d := by
+  intro η δ he hd
+  let Y := fun z => f (join x z)
+  have hy : Measurable Y := hf.comp (measurable_join measurable_const measurable_id)
+  have hr (a : Fin 2) (b : Bool) (z : Oracle) : Equivalent (Y z) (Y (transform a b z)) :=
+    hi ⟨join_mono (reduces_refl x) (equiv a b z).1,
+      join_mono (reduces_refl x) (equiv a b z).2⟩
+  choose N hN using fun i : Fin 2 × Bool =>
+    read_concentration hy (preserves i.1 i.2) (hr i.1 i.2) ho he hd
+  refine ⟨Finset.univ.sup N, ?_⟩
+  intro j hj b
+  obtain ⟨a, ha⟩ := dyadic_stage j
+  exact hN (a, b) j ((Finset.le_sup (f := N) (Finset.mem_univ _)).trans hj)
+    (target (2 ^ j) b) ((measurable_of_finite (project _ b)).comp (measurable_prefixBits _))
+    (reads_target ha b)
+
+/-- Lemma 5. At lengths 2^j the gain centres either tend to zero
+or are eventually bounded below by a fixed positive fraction of 2^j. -/
+theorem gain_regimes {f : Oracle → Oracle} (hf : Measurable f) (hi : TuringInvariant f)
+    (x : Oracle) :
+    ∃ d : ℕ → ℝ, (∀ j, d j ∈ Set.Icc 0 (2 ^ j : ℝ)) ∧
+      Ordinary (fun z => f (join x z)) d ∧ Projected (fun z => f (join x z)) d ∧
+      (Filter.Tendsto d Filter.atTop (nhds (0 : ℝ)) ∨
+        ∃ c : ℝ, 0 < c ∧ ∃ n, ∀ j ≥ n, c * 2 ^ j ≤ d j) := by
+  obtain ⟨d, hd, ho, h⟩ := regimes hf hi x
+  have hm := projected_of_ordinary hf hi x (d := d) ho
+  exact ⟨d, hd, ho, hm, h hm⟩
 
 end Martin.RandomSlice.Blocks
