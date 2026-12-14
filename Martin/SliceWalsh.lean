@@ -24,7 +24,8 @@ theorem orthogonal (x y : Word m) :
   · subst y
     simp [← sq, walsh_sq]
   rw [ite_eq_right h]
-  have he := Fintype.prod_add (fun i => Martin.Walsh.sign (x i) * Martin.Walsh.sign (y i)) (fun _ => (1 : ℝ))
+  have he := Fintype.prod_add (fun i => Martin.Walsh.sign (x i) * Martin.Walsh.sign (y i))
+    (fun _ => (1 : ℝ))
   simp only [Finset.prod_const_one, mul_one, Finset.prod_mul_distrib] at he
   change (∑ S, (∏ i ∈ S, Martin.Walsh.sign (x i)) * ∏ i ∈ S, Martin.Walsh.sign (y i)) = _
   rw [← he]
@@ -49,7 +50,7 @@ theorem parseval (v : Word m → ℝ) :
       ring
     simp_rw [hxy]
     simp [mul_ite]
-    <;> ring
+    ring
   unfold transform
   simp only [mul_pow, Real.sq_sqrt (by positivity : (0 : ℝ) ≤ 1 / 2 ^ m)]
   rw [← Finset.mul_sum]
@@ -117,5 +118,83 @@ theorem deletion {Y : Oracle → Oracle} (hy : Measurable Y) {r : ℕ} (hr : r �
       (Martin.Measure.prefixBits m z) χ ^ 2 ∂fairCoin := by
   simp_rw [separate, parseval]
   exact delete_prefix hy hr χ hs
+
+open Martin.Measure Conditioning
+
+variable {Y T : Oracle → Oracle}
+
+/-- A change of conditioning controls every Walsh coefficient at once.
+The upper endpoint can be arbitrarily large compared to the lower one. -/
+theorem energy_change (hy : Measurable Y) (ht : MeasurePreserving T fairCoin fairCoin)
+    (hr : ∀ z, Equivalent (Y z) (Y (T z))) {ε : ℝ} (he : 0 < ε) :
+    ∃ N, ∀ r ≥ N, PermutesPrefix T r → ∀ m (d : Word m ≃ Word m),
+      (∀ z, d (prefixBits m z) = prefixBits m (T z)) →
+      (∫ z, ∑ S : Finset (Fin m),
+        (coeff (blockLaw Y r m (observation Y r z)) (walsh S) -
+         coeff (blockLaw Y r m (observation Y r (T z)) ∘ d) (walsh S)) ^ 2 ∂fairCoin) < ε := by
+  obtain ⟨N, hn⟩ := change_of_conditioning (μ := fairCoin) hy (hy.comp ht.measurable) hr
+    (half_pos he) (show (0 : ℝ) < 1 by norm_num)
+  refine ⟨N, ?_⟩
+  rintro r hnr ⟨a, ha⟩ m d hd
+  let e := Equiv.prodCongr a (Equiv.refl Oracle)
+  have hem : Measurable e :=
+    ((measurable_of_finite a).comp measurable_fst).prodMk measurable_snd
+  have hei : Measurable e.symm :=
+    ((measurable_of_finite a.symm).comp measurable_fst).prodMk measurable_snd
+  have hobs (z) : e (observation (Y ∘ T) r z) = observation Y r (T z) :=
+    Prod.ext (ha z) rfl
+  have hp := blockLaw_spec hy r m
+  have hq := hp.pullback (U := prefixBits m) ht e hem hei d
+    (measurable_observation (hy.comp ht.measurable) r) hobs hd
+  let g := fun w : Word r => fun i : Fin N => w (Fin.castLE hnr i)
+  have h := (hn (prefixBits r) g (measurable_of_finite g) (fun _ => rfl)
+    (prefixBits m) _ _ hp hq).1
+  have hi := integrable_finsetSum Finset.univ fun i _ =>
+    ((hp.integrable i).sub (hq.integrable i)).abs
+  simp_rw [energy_distance]
+  refine lt_of_le_of_lt (integral_mono_of_nonneg
+    (Filter.Eventually.of_forall fun z => Finset.sum_nonneg fun i _ => sq_nonneg _)
+    hi ?_) ((div_lt_div_iff_of_pos_right (by norm_num : (0 : ℝ) < 2)).mp h)
+  filter_upwards with z
+  apply Finset.sum_le_sum
+  intro i _
+  change (Real.sqrt (blockLaw Y r m (observation Y r z) i) -
+    Real.sqrt (blockLaw Y r m (observation Y r (T z)) (d i))) ^ 2 ≤
+    |blockLaw Y r m (observation Y r z) i -
+      blockLaw Y r m (e (observation (Y ∘ T) r z)) (d i)|
+  rw [hobs]
+  exact root_le (hp.nonneg _ _) (hp.nonneg _ _)
+
+/-- Every fixed finite collection of frequencies loses all its mass.
+The collection may vary with m as long as its size stays bounded. -/
+theorem bounded_family_escape (hy : Measurable Y) (ha : ∀ y, fairCoin {z | Y z = y} = 0)
+    (k : ℕ) {ε : ℝ} (he : 0 < ε) :
+    ∃ N, ∀ m ≥ N, ∀ r (A : Finset (Finset (Fin m))), A.card ≤ k →
+      (∫ z, ∑ S ∈ A, coeff (blockLaw Y r m (observation Y r z)) (walsh S) ^ 2
+        ∂fairCoin) < ε := by
+  let δ := ε / (k + 1 : ℝ)
+  have hd : 0 < δ := by unfold δ; positivity
+  obtain ⟨N, hn⟩ := coeff_escape hy ha hd
+  refine ⟨N, ?_⟩
+  intro m hm r A hk
+  let P := fun z => blockLaw Y r m (observation Y r z)
+  have hp := blockLaw_spec hy r m
+  have hi (S : Finset (Fin m)) : Integrable (fun z => coeff (P z) (walsh S) ^ 2) fairCoin := by
+    have h : Measurable (fun z => coeff (P z) (walsh S)) := by
+      unfold coeff
+      apply Finset.measurable_sum
+      intro i _
+      exact (((hp.measurable i).comp hp.observation).div_const _).sqrt.mul_const _
+    apply Integrable.of_bound (h.pow_const 2).aestronglyMeasurable 1
+    filter_upwards with z
+    rw [Real.norm_eq_abs, abs_of_nonneg (sq_nonneg _)]
+    exact (Finset.single_le_sum (f := fun s => coeff (P z) (walsh s) ^ 2)
+      (fun _ _ => sq_nonneg _) (Finset.mem_univ S)).trans_eq
+      (total_energy _ (hp.nonneg _) (hp.total _))
+  rw [integral_finsetSum A (fun S _ => hi S)]
+  refine lt_of_le_of_lt (Finset.sum_le_sum fun S _ => (hn m hm r (walsh S) (walsh_sq S)).le) ?_
+  rw [Finset.sum_const, nsmul_eq_mul]
+  have hk' : (A.card : ℝ) < k + 1 := by exact_mod_cast Nat.lt_succ_of_le hk
+  exact (mul_lt_mul_of_pos_right hk' hd).trans_eq (by unfold δ; field_simp)
 
 end Martin.RandomSlice.SliceWalsh

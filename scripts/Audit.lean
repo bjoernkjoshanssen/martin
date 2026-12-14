@@ -145,3 +145,5 @@ import Martin
 #print axioms Martin.RandomSlice.SliceWalsh.total_energy
 #print axioms Martin.RandomSlice.SliceWalsh.energy_distance
 #print axioms Martin.RandomSlice.SliceWalsh.deletion
+#print axioms Martin.RandomSlice.SliceWalsh.energy_change
+#print axioms Martin.RandomSlice.SliceWalsh.bounded_family_escape

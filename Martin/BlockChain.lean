@@ -91,7 +91,6 @@ theorem factor (hy : Measurable Y) (hr : r ≤ m) (hm : m ≤ n) :
   rw [integral_indicator_const _ (measurableSet_singleton u), smul_eq_mul] at hz
   exact hz
 
-
 open Blocks
 
 def split (m n : ℕ) : Word (m + n) ≃ Word m × Word n where
@@ -117,7 +116,7 @@ theorem lift_total (n : ℕ) {P : Word m → ℝ} (hp : ∑ i, P i = 1) :
 noncomputable def distSq {I : Type} [Fintype I] (P Q : I → ℝ) :=
   ∑ i, (Real.sqrt (P i) - Real.sqrt (Q i)) ^ 2
 
-private theorem root_le {x y : ℝ} (hx : 0 ≤ x) (hy : 0 ≤ y) :
+theorem root_le {x y : ℝ} (hx : 0 ≤ x) (hy : 0 ≤ y) :
     (Real.sqrt x - Real.sqrt y) ^ 2 ≤ |x - y| := by
   rcases le_total x y with h | h
   · rw [abs_of_nonpos (sub_nonpos.mpr h)]
@@ -224,7 +223,6 @@ theorem flat_extension (hy : Measurable Y) {d : ℕ → ℝ} (ho : Ordinary Y d)
   have hq : δ + d j - 2 ^ j ≤ Real.log v / Real.log 2 :=
     (le_div_iff₀ h₂).mpr (by linarith)
   linarith
-
 
 /-- Summing a bounded observable over the conditional law of a finite word. -/
 theorem average (hy : Measurable Y) (r m : ℕ) (f : Word m × Oracle → ℝ)

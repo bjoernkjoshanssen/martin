@@ -122,7 +122,6 @@ theorem mass_escape (hy : Measurable Y) (ha : ∀ y, fairCoin {z | Y z = y} = 0)
   · exact Or.inr ⟨h', hz⟩
   · exact Or.inl h'
 
-
 /-- The expected mass of an observation-dependent test is its actual
 success probability. This is the equality behind the earlier test bound. -/
 theorem test_mean {X I : Type} [MeasurableSpace X] [Fintype I]
