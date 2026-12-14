@@ -298,7 +298,7 @@ theorem event_change (hy : Measurable Y) (ht : MeasurePreserving T fairCoin fair
     apply Finset.measurable_sum
     intro S _
     exact (ma (σ S)).pow_const 2
-  have hi := integral_map ht.measurable.aemeasurable hm.aestronglyMeasurable
+  have hi := integral_map (μ := fairCoin) ht.measurable.aemeasurable hm.aestronglyMeasurable
   rw [ht.map_eq] at hi
   rw [← hi, show 2 * (ε / 2) = ε by ring] at hh
   unfold energy
