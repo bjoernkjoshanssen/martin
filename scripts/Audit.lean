@@ -155,3 +155,7 @@ import Martin
 #print axioms Martin.RandomSlice.Upward.shear_prefix
 #print axioms Martin.RandomSlice.Upward.equiv
 #print axioms Martin.RandomSlice.Upward.shear_preserves
+#print axioms Martin.RandomSlice.Upward.hit
+#print axioms Martin.RandomSlice.Upward.target_unique
+#print axioms Martin.RandomSlice.Upward.finite_dual
+#print axioms Martin.RandomSlice.Upward.intertwine

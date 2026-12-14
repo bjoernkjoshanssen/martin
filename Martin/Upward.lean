@@ -146,7 +146,6 @@ private theorem prefix_of_involution (T : Oracle → Oracle) (ht : Function.Invo
     rw [hf, ht (pad w), hpad]
   exact ⟨⟨f, f, hinv, hinv⟩, hf⟩
 
-
 theorem shear_prefix (s : Move) {n : ℕ} (hs : stage s.1 n) : PermutesPrefix (shear s) n := by
   apply prefix_of_involution _ (shear_involutive s)
   intro x y h
@@ -173,7 +172,6 @@ theorem shear_reduces (s : Move) (z : Oracle) : Reduces (shear s z) z := by
   rw [he]
   exact reduces_trans (xorOracle_reduces_join _ _)
     (join_reduces (reduces_refl _) (optionReindex_reduces z hg))
-
 
 theorem equiv (s : Move) (z : Oracle) : Equivalent z (shear s z) :=
   ⟨by simpa only [shear_involutive s z] using shear_reduces s (shear s z), shear_reduces s z⟩
@@ -228,5 +226,102 @@ theorem shear_preserves (s : Move) : MeasurePreserving (shear s) fairCoin fairCo
   exact (ENNReal.toReal_eq_toReal_iff' (measure_ne_top fairCoin _)
     (measure_ne_top fairCoin _)).mp heq'
 
+/-- The source and target tests inspect only the part at or above L. -/
+def Last (S : Finset ℕ) (k : ℕ) : Prop := k ∈ S ∧ ∀ i ∈ S, i ≤ k
+
+def pick (k : ℕ) (b : Bool) : Move := (phase k, ⟨k % 2, Nat.mod_lt _ (by decide)⟩, b)
+
+def source (L : ℕ) (s : Move) (S : Finset ℕ) : Prop :=
+  ∃ k, L ≤ k ∧ Last S k ∧ pick k s.2.2 = s
+
+def target (L : ℕ) (s : Move) (S : Finset ℕ) : Prop :=
+  ∃ k, L ≤ k ∧ pick k s.2.2 = s ∧ Last S (k + lag s.2.2) ∧
+    k ∈ S ∧ ∀ i ∈ S, i % 2 = k % 2 → i ≤ k
+
+theorem hit {L : ℕ} (hl : 4 ≤ L) {s : Move} {S : Finset ℕ} (h : source L s S) :
+    target L s (dual s S) := by
+  obtain ⟨k, hk, ⟨hm, hu⟩, he⟩ := h
+  have hp : k % 2 = s.2.1.val := congrArg (fun t : Move => t.2.1.val) he
+  have ha : active s k := by
+    have hf : phase k = s.1 := congrArg Prod.fst he
+    exact ⟨hp, by omega, by rw [← hf]; exact room (by omega)⟩
+  have hd : 0 < lag s.2.2 := by cases s.2.2 <;> decide
+  refine ⟨k, hk, he, ⟨?_, ?_⟩, (unchanged s S hp).mpr hm, ?_⟩
+  · apply Finset.mem_symmDiff.mpr
+    right
+    exact ⟨Finset.mem_image.mpr ⟨k, Finset.mem_filter.mpr ⟨hm, ha⟩, rfl⟩,
+      fun hx => (Nat.lt_add_of_pos_right hd).not_ge (hu _ hx)⟩
+  · intro i hi
+    rcases Finset.mem_symmDiff.mp hi with hi | hi
+    · exact (hu _ hi.1).trans (Nat.le_add_right _ _)
+    obtain ⟨j, hj, rfl⟩ := Finset.mem_image.mp hi.1
+    exact Nat.add_le_add_right (hu _ (Finset.mem_filter.mp hj).1) _
+  · intro i hi hi'
+    exact hu i ((unchanged s S (hi'.trans hp)).mp hi)
+
+theorem target_unique {L : ℕ} {s t : Move} {S : Finset ℕ}
+    (h : target L s S) (g : target L t S) : s = t := by
+  obtain ⟨k, _, he, ⟨hm, hu⟩, hk, ha⟩ := h
+  obtain ⟨j, _, ge, ⟨gm, gu⟩, hj, ga⟩ := g
+  have hd := hu _ gm
+  have hd' := gu _ hm
+  have hp : k % 2 = j % 2 := by
+    cases hs : s.2.2 <;> cases ht : t.2.2 <;>
+      simp [hs, ht, lag, BinaryGap.lag] at hd hd' <;> omega
+  have heq := le_antisymm (ga k hk hp) (ha j hj hp.symm)
+  subst j
+  have hb : s.2.2 = t.2.2 := by
+    cases hs : s.2.2 <;> cases ht : t.2.2 <;>
+      simp [hs, ht, lag, BinaryGap.lag] at hd hd' ⊢ <;> omega
+  exact he.symm.trans (by rw [hb, ge])
+
+variable {m : ℕ}
+
+def raw (S : Finset (Fin m)) := S.map (⟨Fin.val, Fin.val_injective⟩ : Fin m ↪ ℕ)
+
+theorem raw_inj : Function.Injective (@raw m) := Finset.map_injective _
+
+theorem raw_lt {S : Finset (Fin m)} {i : ℕ} (hi : i ∈ raw S) : i < m := by
+  obtain ⟨j, _, rfl⟩ := Finset.mem_map.mp hi
+  exact j.isLt
+
+theorem raw_exists (A : Finset ℕ) (h : ∀ i ∈ A, i < m) :
+    ∃ S : Finset (Fin m), raw S = A := by
+  refine ⟨Finset.univ.filter fun i => i.val ∈ A, ?_⟩
+  ext i
+  constructor
+  · intro hi
+    obtain ⟨j, hj, rfl⟩ := Finset.mem_map.mp hi
+    exact (Finset.mem_filter.mp hj).2
+  · intro hi
+    exact Finset.mem_map.mpr ⟨⟨i, h i hi⟩, Finset.mem_filter.mpr ⟨Finset.mem_univ _, hi⟩, rfl⟩
+
+theorem finite_dual (s : Move) (hm : stage s.1 m) :
+    ∃ σ : Finset (Fin m) ≃ Finset (Fin m), ∀ S, raw (σ S) = dual s (raw S) := by
+  have hb (S : Finset (Fin m)) (i : ℕ) (hi : i ∈ dual s (raw S)) : i < m := by
+    rcases Finset.mem_symmDiff.mp hi with hi | hi
+    · exact raw_lt hi.1
+    obtain ⟨j, hj, rfl⟩ := Finset.mem_image.mp hi.1
+    exact safe hm (Finset.mem_filter.mp hj).2 (raw_lt (Finset.mem_filter.mp hj).1)
+  choose f hf using fun S => raw_exists _ (hb S)
+  have hi : Function.Involutive f := by
+    intro S
+    apply raw_inj
+    rw [hf, hf, dual_involutive s (raw S)]
+  exact ⟨⟨f, f, hi, hi⟩, hf⟩
+
+theorem walsh_raw (S : Finset (Fin m)) (z : Oracle) :
+    walsh (raw S) z = walsh S (prefixBits m z) := by
+  unfold raw walsh
+  rw [Finset.prod_map]
+  rfl
+
+theorem intertwine {s : Move} {d : Word m ≃ Word m}
+    (hd : ∀ z, d (prefixBits m z) = prefixBits m (shear s z))
+    {σ : Finset (Fin m) ≃ Finset (Fin m)} (hσ : ∀ S, raw (σ S) = dual s (raw S))
+    (S : Finset (Fin m)) (w : Word m) : walsh (σ S) (d w) = walsh S w := by
+  let z : Oracle := fun i => if h : i < m then w ⟨i, h⟩ else false
+  have hz : prefixBits m z = w := by funext i; simp [prefixBits, z]
+  rw [← hz, hd, ← walsh_raw, walsh_shear, hσ, dual_involutive s (raw S), walsh_raw]
 
 end Martin.RandomSlice.Upward
