@@ -148,3 +148,4 @@ import Martin
 #print axioms Martin.RandomSlice.SliceWalsh.energy_change
 #print axioms Martin.RandomSlice.SliceWalsh.bounded_family_escape
 #print axioms Martin.RandomSlice.SliceWalsh.event_bound
+#print axioms Martin.RandomSlice.SliceWalsh.event_change

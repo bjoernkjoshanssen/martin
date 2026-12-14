@@ -197,7 +197,6 @@ theorem bounded_family_escape (hy : Measurable Y) (ha : ∀ y, fairCoin {z | Y z
   have hk' : (A.card : ℝ) < k + 1 := by exact_mod_cast Nat.lt_succ_of_le hk
   exact (mul_lt_mul_of_pos_right hk' hd).trans_eq (by unfold δ; field_simp)
 
-
 /-- A small mean squared distance controls the mass of every event in
 frequency space, with no restriction on the size of the event. -/
 theorem event_bound {I : Type} [Fintype I] (a b : Oracle → I → ℝ)
@@ -254,10 +253,56 @@ theorem event_bound {I : Type} [Fintype I] (a b : Oracle → I → ℝ)
     exact add_le_add (add_le_add le_rfl (mul_le_of_le_one_right ht.le h₁))
       (div_le_div_of_nonneg_right h₂ ht.le)
   · change (∫ z, B z + t + D z / t ∂fairCoin) < (∫ z, B z ∂fairCoin) + 2 * t
-    rw [integral_add (hB.add (integrable_const _)) (hD.div_const _),
+    have hi : Integrable (fun z => B z + t) fairCoin := hB.add (integrable_const t)
+    rw [integral_add hi (hD.div_const t),
       integral_add hB (integrable_const _), integral_const, integral_div]
     simp only [probReal_univ, one_smul]
     have h : (∫ z, D z ∂fairCoin) / t < t := (div_lt_iff₀ ht).mpr (by rw [← sq]; exact hd)
     linarith
+
+noncomputable def energy (Y : Oracle → Oracle) (r : ℕ) (A : Finset (Finset (Fin m))) :=
+  ∫ z, ∑ S ∈ A, coeff (blockLaw Y r m (observation Y r z)) (walsh S) ^ 2 ∂fairCoin
+
+/-- Approximate invariance for every frequency event under the dual
+permutation. Only the lower endpoint needs to exceed a fixed cutoff. -/
+theorem event_change (hy : Measurable Y) (ht : MeasurePreserving T fairCoin fairCoin)
+    (hr : ∀ z, Equivalent (Y z) (Y (T z))) {ε : ℝ} (he : 0 < ε) :
+    ∃ N, ∀ r ≥ N, PermutesPrefix T r → ∀ m (d : Word m ≃ Word m),
+      (∀ z, d (prefixBits m z) = prefixBits m (T z)) →
+      ∀ σ : Finset (Fin m) ≃ Finset (Fin m), (∀ S w, walsh (σ S) (d w) = walsh S w) →
+      ∀ A, energy Y r A < energy Y r (A.map σ.toEmbedding) + ε := by
+  obtain ⟨N, hn⟩ := energy_change hy ht hr (pow_pos (half_pos he) 2)
+  refine ⟨N, ?_⟩
+  intro r hnr hp m d hd σ hσ A
+  let P := fun z => blockLaw Y r m (observation Y r z)
+  let a := fun z (S : Finset (Fin m)) => coeff (P z) (walsh S)
+  have h := blockLaw_spec hy r m
+  have ma (S) : Measurable fun z => a z S := by
+    unfold a coeff
+    apply Finset.measurable_sum
+    intro w _
+    exact (((h.measurable w).comp h.observation).div_const _).sqrt.mul_const _
+  have ha (z) : ∑ S, a z S ^ 2 = 1 := total_energy _ (h.nonneg _) (h.total _)
+  have hb (z) : ∑ S, a (T z) (σ S) ^ 2 = 1 :=
+    (Equiv.sum_comp σ (fun S => a (T z) S ^ 2)).trans (ha _)
+  have hc (z S) : coeff (P (T z) ∘ d) (walsh S) = a (T z) (σ S) := by
+    unfold a coeff
+    conv_rhs => rw [← Equiv.sum_comp d]
+    simp only [Function.comp_apply, hσ]
+  have H := hn r hnr hp m d hd
+  change (∫ z, ∑ S, (a z S - coeff (P (T z) ∘ d) (walsh S)) ^ 2 ∂fairCoin) < _ at H
+  simp_rw [hc] at H
+  have hh := event_bound a (fun z S => a (T z) (σ S)) ma
+    (fun S => (ma (σ S)).comp ht.measurable) ha hb (half_pos he) H A
+  have hm : Measurable fun z => ∑ S ∈ A, a z (σ S) ^ 2 := by
+    apply Finset.measurable_sum
+    intro S _
+    exact (ma (σ S)).pow_const 2
+  have hi := integral_map ht.measurable.aemeasurable hm.aestronglyMeasurable
+  rw [ht.map_eq] at hi
+  rw [← hi, show 2 * (ε / 2) = ε by ring] at hh
+  unfold energy
+  simp_rw [Finset.sum_map]
+  exact hh
 
 end Martin.RandomSlice.SliceWalsh
