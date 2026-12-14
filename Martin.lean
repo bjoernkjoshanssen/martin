@@ -35,6 +35,9 @@ public import Martin.MeasurableBinaryDeterminacy
 /-!
 # Martin's Conjecture: countable-to-one functions
 
+The theorem `Martin.RandomSlice.randomSliceDichotomy` in `Martin.ExpansionEnd`
+proves the random-slice dichotomy for all Borel Turing-invariant maps.
+
 This project proves the Borel countable-to-one case of Part I of Martin's
 Conjecture using actual Mathlib-backed Turing reducibility. Lusin–Novikov
 constructs a Borel fibre label. The explicit shuffle contraction, finite-table

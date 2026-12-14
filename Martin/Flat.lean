@@ -35,6 +35,7 @@ theorem lift_coeff (P : Word m → ℝ) (n : ℕ) (S : Finset (Fin m)) :
 theorem lift_lower (P : Word m → ℝ) (n : ℕ) (E : Event) :
     (∑ S ∈ family m E, coeff P (walsh S) ^ 2) ≤
       ∑ S ∈ family (m + n) E, coeff (liftLaw n P) (walsh S) ^ 2 := by
+  classical
   let e : Finset (Fin m) ↪ Finset (Fin (m + n)) :=
     ⟨fun S => merge m n (S, ∅), fun _ _ h => congrArg Prod.fst ((merge m n).injective h)⟩
   have h (S) : raw (e S) = raw S := by

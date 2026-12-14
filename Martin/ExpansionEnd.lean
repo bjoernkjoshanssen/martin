@@ -23,6 +23,7 @@ variable {Y : Oracle → Oracle} {L m : ℕ}
 def low (L : ℕ) (S : Finset ℕ) := ∀ i ∈ S, i < L
 
 theorem low_card (L m : ℕ) : (family m (low L)).card ≤ 2 ^ L := by
+  classical
   have h : (family m (low L)).card ≤ (Finset.range L).powerset.card := by
     apply Finset.card_le_card_of_injOn raw _ raw_inj.injOn
     intro S hs
@@ -39,9 +40,9 @@ theorem source_sum (hy : Measurable Y) (L m : ℕ) :
   apply Finset.sum_le_sum
   intro S _
   by_cases h : low L (raw S)
-  · rw [if_pos h, sub_self, mul_zero]
+  · rw [ite_eq_left h, sub_self, mul_zero]
     exact Finset.sum_nonneg fun _ _ => by split <;> first | exact nonneg _ _ _ | exact le_rfl
-  rw [if_neg h, sub_zero]
+  rw [ite_eq_right h, sub_zero]
   unfold low at h
   push Not at h
   obtain ⟨i, hi, hi'⟩ := h
@@ -53,7 +54,7 @@ theorem source_sum (hy : Measurable Y) (L m : ℕ) :
     (congrArg (fun s : Move => s.2.2) e)
   refine le_trans ?_ (Finset.sum_le_sum_of_subset_of_nonneg
     (Finset.subset_univ {pick k false, pick k true}) (fun _ _ _ => ?_))
-  · rw [Finset.sum_pair hn, if_pos (hs false), if_pos (hs true), two_mul]
+  · rw [Finset.sum_pair hn, ite_eq_left (hs false), ite_eq_left (hs true), two_mul]
   · split <;> first | exact nonneg _ _ _ | exact le_rfl
 
 theorem target_sum (hy : Measurable Y) (L m : ℕ) :
@@ -65,9 +66,9 @@ theorem target_sum (hy : Measurable Y) (L m : ℕ) :
   intro S _
   by_cases h : ∃ s, target L s (raw S)
   · obtain ⟨s, hs⟩ := h
-    rw [Finset.sum_eq_single s, if_pos hs]
+    rw [Finset.sum_eq_single s, ite_eq_left hs]
     · intro t _ ht
-      exact if_neg (fun h => ht (target_unique h hs))
+      exact ite_eq_right (fun h => ht (target_unique h hs))
     · simp
   · push Not at h
     simp only [h, ite_false, Finset.sum_const_zero]
@@ -112,6 +113,7 @@ theorem compare (hy : Measurable Y) (s : Move)
     (he : ∀ z, Equivalent (Y z) (Y (shear s z))) :
     ∃ N, ∀ r ≥ N, Blocks.stage s.1 r → ∀ L ≥ 4, r ≤ L → ∀ n ≥ L, Blocks.stage s.1 n →
       mass Y 0 n (source L s) < mass Y 0 n (target L s) + 1 / 64 := by
+  classical
   obtain ⟨N, hn⟩ := event_change hy (shear_preserves s) he (show (0 : ℝ) < 1 / 64 by norm_num)
   refine ⟨N, ?_⟩
   intro r hr hsr L hl hrl n hnl hsn

@@ -8,6 +8,11 @@ argument in Tomasz Steifer's [preprint](https://arxiv.org/abs/2612.13960):
 > If `f : 2^ℕ → 2^ℕ` is Borel, countable-to-one, and preserves Turing equivalence,
 > then `x ≤_T f(x)` on a Turing cone.
 
+The project also proves the [random-slice dichotomy](#the-random-slice-dichotomy)
+for **all** Borel Turing-invariant maps. Its Lean declaration is
+`Martin.RandomSlice.randomSliceDichotomy`. The linked Palomar entry concerns
+the countable-to-one result.
+
 The main declaration `Martin.countableToOne_partOne` uses actual Turing
 reducibility backed by Mathlib. Its proof includes the analytic
 majority-contraction lemma for explicit rational-column shuffles: if a Borel
@@ -406,7 +411,21 @@ the direct quantitative-range-bound and Fubini route to the cone conclusion.
 
 Code is distributed under the Apache-2.0 license in [LICENSE](LICENSE).
 
-## Random slices and the meaning of `d`
+## The random-slice dichotomy
+
+[`Martin.RandomSlice.randomSliceDichotomy`](Martin/ExpansionEnd.lean) proves
+the following for every Borel Turing-invariant $f$ and **every** base $b$.
+For a fair coin sequence $Z$, exactly one of the following holds.
+
+- There is a real $a$ such that $f(b\oplus Z)\equiv_T a$ almost surely.
+- Almost surely $b\oplus Z\le_T f(b\oplus Z)$.
+
+The degree in the first alternative may depend on $b$. The theorem is
+stated as a disjunction in [RandomSlice.lean](Martin/RandomSlice.lean),
+where `slice_exclusive` proves incompatibility. This leaves open the
+stable case of Martin's Conjecture Part I.
+
+### The meaning of `d`
 
 In [`Blocks.gain_regimes`](Martin/Projection.lean), first fix the Turing invariant
 map $f$ and a base $b$ (called `x` in the theorem). Draw a fair coin sequence
@@ -429,5 +448,38 @@ This construction does not require identifying $d_j$ with the mean gain.
 The theorem `Ordinary.asymptotic_unique` shows that for the same observation,
 any two sequences satisfying `Ordinary` differ by $o(1)$ in absolute terms.
 The theorem gives either $d_j\to 0$ or an eventual positive lower bound
-on $d_j/2^j$. In the second case the prediction argument aims to show
-that the remaining uncertainty $2^j-d_j$ tends to zero.
+on $d_j/2^j$. In the second case
+[`Prediction.sharp_regimes`](Martin/PredictionBound.lean) shows that the
+remaining uncertainty $2^j-d_j$ tends to zero. This gives a finite
+forecast used by the [decoder argument](Martin/SlicePrediction.lean).
+
+### Why zero gain is impossible on an atomless slice
+
+Take the Walsh transform of the square root of the conditional law of
+the first $m$ input bits given $Y$ and the first $r$ input bits.
+The expected squares of its coefficients form a probability distribution
+on finite sets of positions. Three facts let us compare these distributions.
+
+- [Escape](Martin/Escape.lean) and [SliceWalsh](Martin/SliceWalsh.lean)
+  show that on an atomless slice every bounded number of frequencies
+  has vanishing mass as $m$ increases. The bound is uniform in $r$.
+- [Spectrum](Martin/Spectrum.lean) shows that an event ignoring positions
+  below $L$ has the same mass for all $r\le L\le m$. This uses conditional
+  factorization and Parseval. [Flat](Martin/Flat.lean) shows that when
+  $d_j\to0$, doubling a dyadic $m$ changes event masses by $o(1)$.
+- [SliceWalsh](Martin/SliceWalsh.lean) gives approximate invariance under
+  dual permutations at compatible endpoints once $r$ is large.
+
+[Upward](Martin/Upward.lean) constructs eight computable, measure-preserving
+involutions. At selected positions $i$ they replace $Z_i$ by its XOR with
+$Z_{i+1}$ or $Z_{i+3}$. Two overlapping families of intervals ensure that
+at each sufficiently high maximum $k$ of a frequency support, both choices
+are available in the selected family. The dual operation raises the maximum
+by one or three. The highest position of the original parity remains $k$,
+so the image determines the move.
+
+[ExpansionEnd](Martin/ExpansionEnd.lean) compares the two families at a
+common word length. Each high support is counted twice among the sources
+and at most once among the targets. Escape makes the low supports negligible,
+contradicting approximate invariance. This proves `noFlatSlice` and closes
+the last hypothesis of `Prediction.dichotomy_of_noFlatSlice`.
