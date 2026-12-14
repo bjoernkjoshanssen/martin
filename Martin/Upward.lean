@@ -272,7 +272,7 @@ theorem target_unique {L : ℕ} {s t : Move} {S : Finset ℕ}
   subst j
   have hb : s.2.2 = t.2.2 := by
     cases hs : s.2.2 <;> cases ht : t.2.2 <;>
-      simp [hs, ht, lag, BinaryGap.lag] at hd hd' ⊢ <;> omega
+      simp [hs, ht, lag, BinaryGap.lag] at hd hd' ⊢
   exact he.symm.trans (by rw [hb, ge])
 
 variable {m : ℕ}

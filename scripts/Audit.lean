@@ -159,3 +159,5 @@ import Martin
 #print axioms Martin.RandomSlice.Upward.target_unique
 #print axioms Martin.RandomSlice.Upward.finite_dual
 #print axioms Martin.RandomSlice.Upward.intertwine
+#print axioms Martin.RandomSlice.Spectrum.delete
+#print axioms Martin.RandomSlice.Spectrum.double
