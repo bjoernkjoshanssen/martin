@@ -149,3 +149,9 @@ import Martin
 #print axioms Martin.RandomSlice.SliceWalsh.bounded_family_escape
 #print axioms Martin.RandomSlice.SliceWalsh.event_bound
 #print axioms Martin.RandomSlice.SliceWalsh.event_change
+#print axioms Martin.RandomSlice.Upward.room
+#print axioms Martin.RandomSlice.Upward.dual_involutive
+#print axioms Martin.RandomSlice.Upward.walsh_shear
+#print axioms Martin.RandomSlice.Upward.shear_prefix
+#print axioms Martin.RandomSlice.Upward.equiv
+#print axioms Martin.RandomSlice.Upward.shear_preserves

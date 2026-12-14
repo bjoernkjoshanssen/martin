@@ -25,6 +25,7 @@ public import Martin.SlicePrediction
 public import Martin.Escape
 public import Martin.BlockChain
 public import Martin.SliceWalsh
+public import Martin.Upward
 public import Martin.MeasurableCountableToOne
 public import Martin.MeasurableBinaryDeterminacy
 
