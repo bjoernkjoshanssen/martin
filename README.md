@@ -11,7 +11,8 @@ argument in Tomasz Steifer's [preprint](https://arxiv.org/abs/2612.13960):
 The project also proves the [random-slice dichotomy](#the-random-slice-dichotomy)
 for **all** Borel Turing-invariant maps. Its Lean declaration is
 `Martin.RandomSlice.randomSliceDichotomy`. The linked Palomar entry concerns
-the countable-to-one result.
+the countable-to-one result. The [separate random-slice package](palomar/random-slice/)
+has its own Comparator configuration and submission instructions.
 
 The main declaration `Martin.countableToOne_partOne` uses actual Turing
 reducibility backed by Mathlib. Its proof includes the analytic

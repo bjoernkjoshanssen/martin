@@ -1,0 +1,7 @@
+{
+  "challenge_module": "SliceChallenge",
+  "solution_module": "SliceSolution",
+  "theorem_names": ["PalomarMartin.randomSliceDichotomy"],
+  "definition_names": [],
+  "permitted_axioms": ["propext", "Quot.sound", "Classical.choice"]
+}
