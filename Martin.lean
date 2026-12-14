@@ -8,11 +8,35 @@ public import Martin.PositionBound
 public import Martin.RangeBound
 public import Martin.BorelCountableToOne
 public import Martin.Main
+public import Martin.RandomSlice
+public import Martin.Recovery
+public import Martin.ShuffleRecovery
+public import Martin.DenseCoding
+public import Martin.Conditioning
+public import Martin.BlockLaw
+public import Martin.BinaryGap
+public import Martin.Concentration
+public import Martin.Projection
+public import Martin.Expansion
+public import Martin.ExpansionSearch
+public import Martin.ExpansionAction
+public import Martin.PredictionBound
+public import Martin.SlicePrediction
+public import Martin.Escape
+public import Martin.BlockChain
+public import Martin.SliceWalsh
+public import Martin.Upward
+public import Martin.Spectrum
+public import Martin.Flat
+public import Martin.ExpansionEnd
 public import Martin.MeasurableCountableToOne
 public import Martin.MeasurableBinaryDeterminacy
 
 /-!
 # Martin's Conjecture: countable-to-one functions
+
+The theorem `Martin.RandomSlice.randomSliceDichotomy` in `Martin.ExpansionEnd`
+proves the random-slice dichotomy for all Borel Turing-invariant maps.
 
 This project proves the Borel countable-to-one case of Part I of Martin's
 Conjecture using actual Mathlib-backed Turing reducibility. Lusin–Novikov

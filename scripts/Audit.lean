@@ -103,3 +103,67 @@ import Martin
 #print axioms Martin.Determinacy.binaryDetermined_of_measurableSet
 #print axioms Martin.countableToOne_partOne_of_binaryDeterminacy
 #check Martin.countableToOne_partOne_of_binaryDeterminacy
+
+-- Random slices, through the dyadic gain dichotomy (Lemmas 3–5).
+#print axioms Martin.RandomSlice.change_of_conditioning_log
+#print axioms Martin.RandomSlice.BinaryGap.bounded_gap
+#print axioms Martin.RandomSlice.block_concentration
+#print axioms Martin.RandomSlice.Blocks.read_concentration
+#print axioms Martin.RandomSlice.Blocks.gain_regimes
+#check Martin.RandomSlice.Blocks.gain_regimes
+#print axioms Martin.RandomSlice.Expansion.hits_bound
+#print axioms Martin.RandomSlice.Expansion.bad_bound
+#print axioms Martin.RandomSlice.Expansion.exists_family
+#print axioms Martin.RandomSlice.Expansion.word_family
+#print axioms Martin.RandomSlice.Expansion.small_of_small_images
+#print axioms Martin.RandomSlice.Blocks.Ordinary.asymptotic_unique
+#print axioms Martin.RandomSlice.Expansion.Search.pr_select
+#print axioms Martin.RandomSlice.Expansion.Search.select_spec
+#print axioms Martin.RandomSlice.Expansion.Search.pr_applyTable
+#print axioms Martin.RandomSlice.Expansion.Search.perm
+#print axioms Martin.RandomSlice.Expansion.Search.effective_family
+#check Martin.RandomSlice.Expansion.Search.effective_family
+#print axioms Martin.RandomSlice.Expansion.Action.equiv_act
+#print axioms Martin.RandomSlice.Expansion.Action.preserves_act
+#print axioms Martin.RandomSlice.Expansion.Action.block_act
+#print axioms Martin.RandomSlice.Expansion.Action.projected_concentration
+#check Martin.RandomSlice.Expansion.Action.projected_concentration
+#print axioms Martin.RandomSlice.Prediction.list_bound
+#print axioms Martin.RandomSlice.Prediction.expanding_bound
+#print axioms Martin.RandomSlice.Prediction.vanishing_deficit
+#print axioms Martin.RandomSlice.Prediction.sharp_regimes
+#check Martin.RandomSlice.Prediction.sharp_regimes
+#print axioms Martin.RandomSlice.Prediction.forecast_dyadic
+#print axioms Martin.RandomSlice.Prediction.forecast_128
+#print axioms Martin.RandomSlice.Prediction.dichotomy_of_noFlatSlice
+#check Martin.RandomSlice.Prediction.dichotomy_of_noFlatSlice
+#print axioms Martin.RandomSlice.Escape.mass_escape
+#print axioms Martin.RandomSlice.Escape.coeff_escape
+#print axioms Martin.RandomSlice.Chain.factor
+#print axioms Martin.RandomSlice.Chain.flat_extension
+#print axioms Martin.RandomSlice.Chain.delete_prefix
+#print axioms Martin.RandomSlice.SliceWalsh.total_energy
+#print axioms Martin.RandomSlice.SliceWalsh.energy_distance
+#print axioms Martin.RandomSlice.SliceWalsh.deletion
+#print axioms Martin.RandomSlice.SliceWalsh.energy_change
+#print axioms Martin.RandomSlice.SliceWalsh.bounded_family_escape
+#print axioms Martin.RandomSlice.SliceWalsh.event_bound
+#print axioms Martin.RandomSlice.SliceWalsh.event_change
+#print axioms Martin.RandomSlice.Upward.room
+#print axioms Martin.RandomSlice.Upward.dual_involutive
+#print axioms Martin.RandomSlice.Upward.walsh_shear
+#print axioms Martin.RandomSlice.Upward.shear_prefix
+#print axioms Martin.RandomSlice.Upward.equiv
+#print axioms Martin.RandomSlice.Upward.shear_preserves
+#print axioms Martin.RandomSlice.Upward.hit
+#print axioms Martin.RandomSlice.Upward.target_unique
+#print axioms Martin.RandomSlice.Upward.finite_dual
+#print axioms Martin.RandomSlice.Upward.intertwine
+#print axioms Martin.RandomSlice.Spectrum.delete
+#print axioms Martin.RandomSlice.Spectrum.double
+#print axioms Martin.RandomSlice.Spectrum.count
+#print axioms Martin.RandomSlice.Spectrum.compare
+#print axioms Martin.RandomSlice.Spectrum.no_flat
+#print axioms Martin.RandomSlice.noFlatSlice
+#print axioms Martin.RandomSlice.randomSliceDichotomy
+#check Martin.RandomSlice.randomSliceDichotomy
