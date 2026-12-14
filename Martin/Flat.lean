@@ -16,7 +16,6 @@ namespace Martin.RandomSlice.Spectrum
 
 open Martin.Walsh Martin.Computability Martin.Measure MeasureTheory
 open Chain Escape SliceWalsh Upward
-open scoped Classical
 
 variable {Y : Oracle → Oracle} {m n : ℕ}
 
@@ -49,11 +48,14 @@ theorem lift_lower (P : Word m → ℝ) (n : ℕ) (E : Event) :
     exact Finset.mem_filter.mpr ⟨Finset.mem_univ _, (h S).symm ▸ (Finset.mem_filter.mp hS).2⟩
   refine le_trans ?_ (Finset.sum_le_sum_of_subset_of_nonneg hs (fun _ _ _ => sq_nonneg _))
   rw [Finset.sum_map]
-  simp only [e, Function.Embedding.coeFn_mk, lift_coeff, le_refl]
+  apply Finset.sum_le_sum
+  intro S _
+  exact le_of_eq (congrArg (fun x : ℝ => x ^ 2) (lift_coeff P n S).symm)
 
 theorem partition (P : Word m → ℝ) (hp : ∀ i, 0 ≤ P i) (ht : ∑ i, P i = 1) (E : Event) :
     (∑ S ∈ family m E, coeff P (walsh S) ^ 2) +
     (∑ S ∈ family m (fun A => ¬ E A), coeff P (walsh S) ^ 2) = 1 := by
+  classical
   unfold family
   rw [Finset.sum_filter_add_sum_filter_not]
   exact total_energy _ hp ht

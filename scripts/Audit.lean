@@ -161,3 +161,9 @@ import Martin
 #print axioms Martin.RandomSlice.Upward.intertwine
 #print axioms Martin.RandomSlice.Spectrum.delete
 #print axioms Martin.RandomSlice.Spectrum.double
+#print axioms Martin.RandomSlice.Spectrum.count
+#print axioms Martin.RandomSlice.Spectrum.compare
+#print axioms Martin.RandomSlice.Spectrum.no_flat
+#print axioms Martin.RandomSlice.noFlatSlice
+#print axioms Martin.RandomSlice.randomSliceDichotomy
+#check Martin.RandomSlice.randomSliceDichotomy

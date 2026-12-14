@@ -19,12 +19,12 @@ open Martin.Walsh Martin.Computability Martin.Measure MeasureTheory
 open Chain Escape SliceWalsh Upward
 
 noncomputable section
-open scoped Classical
 
 abbrev Event := Finset ℕ → Prop
 
 variable {Y : Oracle → Oracle} {r m n : ℕ}
 
+open Classical in
 def family (m : ℕ) (E : Event) := Finset.univ.filter fun S : Finset (Fin m) => E (raw S)
 
 def mass (Y : Oracle → Oracle) (r m : ℕ) (E : Event) := energy Y r (family m E)
@@ -68,6 +68,7 @@ theorem energy_sum (hy : Measurable Y) (r : ℕ) (A : Finset (Finset (Fin m))) :
     energy Y r A = ∑ S ∈ A, weight Y r S :=
   integral_finsetSum A (fun S _ => amp_int hy r S)
 
+open Classical in
 theorem mass_sum (hy : Measurable Y) (r m : ℕ) (E : Event) :
     mass Y r m E = ∑ S : Finset (Fin m), if E (raw S) then weight Y r S else 0 := by
   rw [mass, energy_sum hy, family, Finset.sum_filter]
@@ -112,6 +113,7 @@ theorem marginal (hy : Measurable Y) (hr : r ≤ m) (T : Finset (Fin n)) :
 
 theorem delete (hy : Measurable Y) (hr : r ≤ m) (hn : m ≤ n)
     {E : Event} (he : Above m E) : mass Y r n E = mass Y m n E := by
+  classical
   obtain ⟨k, rfl⟩ := Nat.exists_eq_add_of_le hn
   have hw (S : Finset (Fin m)) (T : Finset (Fin k)) :
       E (raw (merge m k (S, T))) ↔ E (raw (merge m k (∅, T))) := by
@@ -126,9 +128,9 @@ theorem delete (hy : Measurable Y) (hr : r ≤ m) (hn : m ≤ n)
   apply Finset.sum_congr rfl
   intro T _
   by_cases h : E (raw (merge m k (∅, T)))
-  · simp only [fun S => (hw S T).mpr h, if_true]
+  · simp only [fun S => (hw S T).mpr h, ite_true]
     exact marginal hy hr T
-  · simp only [fun S => mt (hw S T).mp h, if_false]
+  · simp only [fun S => mt (hw S T).mp h, ite_false]
 
 end
 
