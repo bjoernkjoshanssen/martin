@@ -13,6 +13,7 @@ on:
       - LICENSE
       - formalization.yaml
       - comparator.json
+      - 'palomar/random-slice/**'
       - README.md
       - 'docs/**'
       - .github/workflows/palomar-preflight.yml
@@ -26,6 +27,7 @@ on:
       - LICENSE
       - formalization.yaml
       - comparator.json
+      - 'palomar/random-slice/**'
       - README.md
       - 'docs/**'
       - .github/workflows/palomar-preflight.yml
@@ -44,3 +46,14 @@ jobs:
       mode: full
       execution_profile: palomar-standard-v1
       options: '{"comparator_config_path":"comparator.json","authorization_relationship":"I have approval from a responsible author or maintainer"}'
+
+  random-slice-preflight:
+    uses: PalomarRegistry/PalomarSubmission/.github/workflows/submission.yml@e54accd4d2753bddebc7a485cad6f6ca73ec6df5
+    with:
+      repository: ${{ github.event.pull_request.head.repo.full_name || github.repository }}
+      commit: ${{ github.event.pull_request.head.sha || github.sha }}
+      pipeline_commit: e54accd4d2753bddebc7a485cad6f6ca73ec6df5
+      request_id: slicetest001
+      mode: full
+      execution_profile: palomar-standard-v1
+      options: '{"comparator_config_path":"palomar/random-slice/comparator.json","formalization_metadata_path":"palomar/random-slice/formalization.yaml","authorization_relationship":"I have approval from a responsible author or maintainer"}'
