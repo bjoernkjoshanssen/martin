@@ -173,7 +173,8 @@ theorem extension_bound (hy : Measurable Y) (hr : r ≤ m) {η : ℝ} (he : 0 < 
       by_contra! hn
       exact h'.not_ge ((mul_le_mul_of_nonneg_left hn (hq.nonneg (A z) (prefixBits m z))).trans_eq
         (by ring))
-    exact (measureReal_congr heq).symm.trans_lt ((measureReal_mono Set.inter_subset_right).trans_lt h)
+    exact (measureReal_congr heq).symm.trans_lt
+      ((measureReal_mono Set.inter_subset_right).trans_lt h)
   have hf : Integrable F fairCoin := hi
   have hF : (∫ z, F z ∂fairCoin) < η := ht.trans_lt hE
   refine lt_of_le_of_lt (integral_mono_of_nonneg
@@ -247,7 +248,7 @@ theorem average (hy : Measurable Y) (r m : ℕ) (f : Word m × Oracle → ℝ)
     (integrable_const _).indicator (measurableSet_singleton _)
   have he : (fun i => F (A z, i)) = fun i => ∑ u, g u i := by
     funext i
-    simp [g, Set.indicator, F, A, observation]
+    simp [g, F, A, observation]
   rw [he, integral_finsetSum _ (fun u _ => hg u)]
   apply Finset.sum_congr rfl
   intro u _
@@ -278,6 +279,7 @@ private theorem partial_factor (hy : Measurable Y) (hr : r ≤ m) (χ : Word n �
     intro v _
     have hc : cut (Nat.le_add_right m n) (Fin.append u v) = u :=
       funext fun i => Fin.append_left u v i
+    dsimp only
     rw [hz, hc, mul_div_assoc, Real.sqrt_mul hu, mul_assoc]
   rw [e, mul_pow, Real.sq_sqrt hu]
 
