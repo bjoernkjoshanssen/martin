@@ -197,4 +197,67 @@ theorem bounded_family_escape (hy : Measurable Y) (ha : ∀ y, fairCoin {z | Y z
   have hk' : (A.card : ℝ) < k + 1 := by exact_mod_cast Nat.lt_succ_of_le hk
   exact (mul_lt_mul_of_pos_right hk' hd).trans_eq (by unfold δ; field_simp)
 
+
+/-- A small mean squared distance controls the mass of every event in
+frequency space, with no restriction on the size of the event. -/
+theorem event_bound {I : Type} [Fintype I] (a b : Oracle → I → ℝ)
+    (ma : ∀ i, Measurable fun z => a z i) (mb : ∀ i, Measurable fun z => b z i)
+    (ha : ∀ z, ∑ i, a z i ^ 2 = 1) (hb : ∀ z, ∑ i, b z i ^ 2 = 1)
+    {t : ℝ} (ht : 0 < t)
+    (hd : (∫ z, ∑ i, (a z i - b z i) ^ 2 ∂fairCoin) < t ^ 2)
+    (A : Finset I) :
+    (∫ z, ∑ i ∈ A, a z i ^ 2 ∂fairCoin) <
+      (∫ z, ∑ i ∈ A, b z i ^ 2 ∂fairCoin) + 2 * t := by
+  let D := fun z => ∑ i, (a z i - b z i) ^ 2
+  have hD : Integrable D fairCoin := by
+    have hm : Measurable D := by
+      apply Finset.measurable_sum
+      intro i _
+      exact ((ma i).sub (mb i)).pow_const 2
+    apply Integrable.of_bound hm.aestronglyMeasurable 4
+    filter_upwards with z
+    rw [Real.norm_eq_abs, abs_of_nonneg (show 0 ≤ D z from
+      Finset.sum_nonneg fun _ _ => sq_nonneg _)]
+    have hi (i) : (a z i - b z i) ^ 2 ≤ 2 * a z i ^ 2 + 2 * b z i ^ 2 := by
+      nlinarith [sq_nonneg (a z i + b z i)]
+    refine (Finset.sum_le_sum (s := Finset.univ) fun i _ => hi i).trans_eq ?_
+    rw [Finset.sum_add_distrib, ← Finset.mul_sum, ← Finset.mul_sum, ha, hb]
+    norm_num
+  let B := fun z => ∑ i ∈ A, b z i ^ 2
+  have hB : Integrable B fairCoin := by
+    have hm : Measurable B := by
+      apply Finset.measurable_sum
+      intro i _
+      exact (mb i).pow_const 2
+    apply Integrable.of_bound hm.aestronglyMeasurable 1
+    filter_upwards with z
+    rw [Real.norm_eq_abs, abs_of_nonneg (show 0 ≤ B z from
+      Finset.sum_nonneg fun _ _ => sq_nonneg _)]
+    exact (Finset.sum_le_sum_of_subset_of_nonneg (Finset.subset_univ A)
+      (fun i _ _ => sq_nonneg (b z i))).trans_eq (hb z)
+  refine lt_of_le_of_lt (integral_mono_of_nonneg
+    (Filter.Eventually.of_forall fun z => Finset.sum_nonneg fun _ _ => sq_nonneg _)
+    ((hB.add (integrable_const t)).add (hD.div_const t)) ?_) ?_
+  · filter_upwards with z
+    change (∑ i ∈ A, a z i ^ 2) ≤ B z + t + D z / t
+    have hi (i) : a z i ^ 2 ≤ b z i ^ 2 + t * a z i ^ 2 + (a z i - b z i) ^ 2 / t := by
+      rw [← sub_le_iff_le_add', le_div_iff₀ ht]
+      nlinarith [sq_nonneg (t * a z i - (a z i - b z i)),
+        mul_nonneg ht.le (sq_nonneg (a z i - b z i))]
+    refine (Finset.sum_le_sum (s := A) fun i _ => hi i).trans ?_
+    rw [Finset.sum_add_distrib, Finset.sum_add_distrib, ← Finset.mul_sum, ← Finset.sum_div]
+    have h₁ : (∑ i ∈ A, a z i ^ 2) ≤ 1 :=
+      (Finset.sum_le_sum_of_subset_of_nonneg (Finset.subset_univ A)
+        (fun i _ _ => sq_nonneg (a z i))).trans_eq (ha z)
+    have h₂ : (∑ i ∈ A, (a z i - b z i) ^ 2) ≤ D z :=
+      Finset.sum_le_sum_of_subset_of_nonneg (Finset.subset_univ A) (fun _ _ _ => sq_nonneg _)
+    exact add_le_add (add_le_add le_rfl (mul_le_of_le_one_right ht.le h₁))
+      (div_le_div_of_nonneg_right h₂ ht.le)
+  · change (∫ z, B z + t + D z / t ∂fairCoin) < (∫ z, B z ∂fairCoin) + 2 * t
+    rw [integral_add (hB.add (integrable_const _)) (hD.div_const _),
+      integral_add hB (integrable_const _), integral_const, integral_div]
+    simp only [probReal_univ, one_smul]
+    have h : (∫ z, D z ∂fairCoin) / t < t := (div_lt_iff₀ ht).mpr (by rw [← sq]; exact hd)
+    linarith
+
 end Martin.RandomSlice.SliceWalsh
