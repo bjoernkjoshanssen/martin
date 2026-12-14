@@ -1,0 +1,196 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/mathlib-initiative/formalization.yaml/main/schema/formalization.schema.json
+version: "v0.4"
+
+project:
+  name: "The random-slice dichotomy for Borel Turing-invariant functions"
+  description: >-
+    Fix any real b. Interleave b with independent fair bits Z and apply a
+    Borel function f on Cantor space that preserves Turing equivalence.
+    Either the Turing degree of f(b ⊕ Z) is almost surely constant, or
+    f(b ⊕ Z) almost surely computes the entire input b ⊕ Z. The degree in
+    the first alternative may depend on b. The theorem applies at every
+    base, with no restriction on the size of the fibres of f. It isolates
+    a remaining obstruction to the Borel case of Martin's Conjecture
+    Part I. It does not settle the full conjecture.
+  authors:
+    - "Bjørn Kjos-Hanssen"
+  license: "Apache-2.0"
+  responsible_maintainers:
+    - "Bjørn Kjos-Hanssen"
+
+classification:
+  arxiv: ["math.LO"]
+  msc2020: ["03D28", "03E15", "03B35"]
+
+sources:
+  - title: "The random-slice dichotomy and Martin’s conjecture"
+    id: "RandomSliceDichotomy.pdf, revised proof dated 13 December 2026, Theorem 1"
+    type: "unpublished AI-assisted project draft"
+    relationship: "adapts"
+    note: >-
+      The statement and the conditional block argument were developed in
+      this project before formalization. The draft records that work and
+      is not an independent publication or a claim of external priority.
+      The Lean proof replaces the free group step in Section 6 with
+      elementary binary transformations. A public proof guide accompanies
+      the source in the README and Martin/ExpansionEnd.lean.
+  - title: "On the nonuniversality of Turing equivalence"
+    authors: ["Tomasz Steifer"]
+    id: "arXiv:2612.13960v1"
+    type: "preprint"
+    location: "https://arxiv.org/abs/2612.13960v1"
+    relationship: "background"
+    note: >-
+      Steifer's quantitative range and recursive decoding argument,
+      especially Lemma 3.1, motivates the final prediction step.
+      The random-slice theorem is a separate result of this project.
+      No participation or endorsement by Steifer is claimed.
+  - title: "Martin's Conjecture Part I for countable-to-one functions"
+    id: "PALOMAR-2026-12-11-000059 v1"
+    location: "https://palomar-registry.org/entry?id=PALOMAR-2026-12-11-000059&version=1"
+    type: "prior formalization"
+    relationship: "background"
+    note: >-
+      The earlier project implemented Steifer-style decoding, Walsh
+      estimates and the Turing framework. This submission uses that
+      infrastructure. It compares a different theorem, without the
+      countable-to-one hypothesis and with an almost-sure conclusion
+      for each fixed base.
+  - title: "A formalization of Borel determinacy in Lean"
+    authors: ["Sven Manthe"]
+    id: "arXiv:2502.03432"
+    type: "paper"
+    location: "https://arxiv.org/abs/2502.03432"
+    relationship: "background"
+    note: >-
+      The repository includes the associated proof for cone consequences.
+      No determinacy axiom is assumed in the compared statement.
+
+related_formalizations:
+  - id: "https://github.com/bjoernkjoshanssen/martin/tree/7f9c7073a8714f08bd471a219c4964ada9349beb"
+    relationship: "adapts"
+    note: >-
+      The project reuses its own earlier countable-to-one development,
+      including the rational-coordinate decoder and finite Walsh estimates.
+  - id: "https://github.com/sven-manthe/A-formalization-of-Borel-determinacy-in-Lean/tree/42bc874b2357ca7e7573b31854a0d09761e11e41"
+    relationship: "adapts"
+    note: >-
+      The 32-module dependency closure of Sven Manthe's Apache-2.0 Borel
+      determinacy proof is ported into Martin/Determinacy/BorelDet. The
+      actual proof is included; determinacy is not an assumed axiom.
+  - id: "https://github.com/bjoernkjoshanssen/klr/tree/805216b492edfdd775969121f50e5eb5df8dcf64"
+    relationship: "adapts"
+    note: "Boolean-oracle helpers, joins, and fair-coin definitions; Apache-2.0."
+  - id: "https://github.com/bjoernkjoshanssen/klr/tree/81f5fef2de3142aad714624033a5aa4f12031a6b"
+    relationship: "adapts"
+    note: "Canonical rational coding from Klr/ComputableRational.lean; Apache-2.0."
+  - id: "https://github.com/bjoernkjoshanssen/klr/tree/24cb44d7239f908a614b148692ad4a7d433e0694"
+    relationship: "adapts"
+    note: >-
+      Relative search, parametric evaluation, and finite-oracle simulation
+      helpers; Apache-2.0. The recursive decoder is proved in this project.
+  - id: "https://github.com/bjoernkjoshanssen/tt-auto/tree/3190d8d1a78e709297423d1343f68395127be5de"
+    relationship: "adapts"
+    note: >-
+      Explicit program encoding and topology of oracle evaluation;
+      Apache-2.0. The finite-tree encoding retains Kyle Miller's attribution.
+      No degree-rigidity theorem is used.
+
+status:
+  scope: >-
+    One disjunction is proved for every Borel map preserving mutual
+    Turing reducibility and every fixed base b. The probability measure
+    is the product of Bernoulli one-half measures on the random real.
+    The first alternative asserts existence of a single real a before
+    quantifying almost everywhere over Z. It is the degree that is
+    constant, not necessarily the output real. The second alternative
+    recovers both b and Z. No uniform reduction index, countability
+    of fibres, monotonicity, or extra set-theoretic hypothesis is assumed.
+    Incompatibility is proved separately by Martin.RandomSlice.slice_exclusive.
+    The remaining stable case of Martin's Conjecture Part I is outside
+    the claim. This is a separate result from the root Comparator package.
+  sorry_count: 0
+  sorry_in_definitions: 0
+  axioms: ["propext", "Classical.choice", "Quot.sound"]
+  main_results:
+    - declaration: "PalomarMartin.randomSliceDichotomy"
+      file: "SliceSolution.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      comparator_config: "palomar/random-slice/comparator.json"
+      literature_dependencies: []
+
+automation:
+  methods:
+    - method: "agent"
+      models: ["GPT-6.3 Astra"]
+      framework: "ChatGPT and Codex"
+      tool_setup: >-
+        Interactive mathematical investigation, proof drafting, Lean 4.36.0
+        and Mathlib, shell, GitHub Actions and axiom audits. The model
+        designation reflects the settings reported by the maintainer.
+        Exact model versions for individual earlier steps were not logged.
+      prompting_notes: >-
+        The maintainer proposed going beyond countable fibres, requested
+        investigation of random slices and selected the dichotomy as the
+        formalization target. AI assistance included proof discovery,
+        identifying the two families of upward shears, writing and
+        debugging the Lean development, and preparing the submission.
+    - method: "other"
+      models: ["Claude 5.2"]
+      framework: "Informal discussion and draft assessment reported by the maintainer"
+      tool_setup: >-
+        The maintainer reported Claude's suggestion of stability under a
+        random join and assessment of the informal draft. No independent
+        verification of the Lean proof by Claude is claimed.
+  spend_usd: "Not tracked."
+  notes: >-
+    Bjørn Kjos-Hanssen directed the investigation and maintains this
+    repository. Earlier agents and model use for the reused code are
+    described in the root formalization.yaml. The AI systems are disclosed
+    as tools and are not listed as human authors.
+
+fidelity:
+  divergences: >-
+    The Challenge exposes Theorem 1 of the project draft as a disjunction.
+    The two alternatives are mutually exclusive by a separate lemma.
+    The formal argument uses conditional probabilities of finite words,
+    concentration of realized information gain and a prediction decoder.
+    On atomless slices, finite prediction gives escape of Walsh energy.
+    The proof rules out vanishing gain using eight computable binary
+    shears in two overlapping families of intervals. This replaces the
+    informal free group construction. Prefix deletion and fair extension
+    allow comparison across endpoints. The adaptations leave the theorem
+    hypotheses unchanged. A proof of the stable case is not claimed.
+
+review:
+  status: "agent-reviewed"
+  reviewers: []
+  notes: >-
+    The coding assistant checked the quantifier order and the definitions
+    of join, Turing reducibility and fair-coin measure against the Lean
+    development. The underlying theorem was compiled and axiom-audited,
+    and a separate Lean statement with the hypotheses and conclusion
+    expanded was checked. These checks do not constitute independent
+    human peer review. The deliberate Challenge template hole is excluded
+    from the proof counts.
+
+alignment:
+  namespace: "PalomarMartin"
+  statements:
+    - source: "The random-slice dichotomy and Martin’s conjecture, Theorem 1"
+      lean: "PalomarMartin.randomSliceDichotomy"
+      module: "SliceSolution"
+      status: "proved"
+      note: >-
+        SliceSolution applies Martin.RandomSlice.randomSliceDichotomy
+        from Martin/ExpansionEnd.lean. SliceChallenge independently fixes
+        all definitions with Mathlib-only imports. Both alternatives
+        are stated explicitly, with the base outside both probability
+        quantifiers.
+
+acknowledgements: >-
+  The earlier development credits Tomasz Steifer's mathematical work,
+  Sven Manthe's determinacy formalization and the sources named in
+  related_formalizations. The repository retains the original attribution
+  and licensing notices for imported code.
