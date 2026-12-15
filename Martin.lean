@@ -29,6 +29,7 @@ public import Martin.Upward
 public import Martin.Spectrum
 public import Martin.Flat
 public import Martin.ExpansionEnd
+public import Martin.SliceExtension
 public import Martin.MeasurableCountableToOne
 public import Martin.MeasurableBinaryDeterminacy
 

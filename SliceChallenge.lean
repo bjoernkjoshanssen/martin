@@ -1,6 +1,7 @@
 module
 
 public import Mathlib.Computability.TuringDegree
+public import Mathlib.MeasureTheory.Measure.AEMeasurable
 public import Mathlib.MeasureTheory.Constructions.BorelSpace.Basic
 public import Mathlib.Probability.Distributions.Bernoulli
 public import Mathlib.Probability.ProductMeasure
@@ -8,8 +9,9 @@ public import Mathlib.Probability.ProductMeasure
 /-!
 # The random-slice dichotomy
 
-Let f be a Borel map on Cantor space preserving Turing equivalence. Fix
-any real b and interleave it with independent unbiased bits z. Either
+Let f preserve Turing equivalence on Cantor space. Fix
+any real b. Assume f is Borel or just measurable for the completed law
+of this slice. Interleave it with independent unbiased bits z. Either
 f(b ⊕ z) has one Turing degree almost surely, or f(b ⊕ z) computes
 b ⊕ z almost surely. No countability assumption is imposed on fibres.
 
@@ -74,6 +76,14 @@ constant on the slice or the output almost surely computes the full input.
 The constant degree may depend on b. -/
 theorem randomSliceDichotomy (f : Oracle → Oracle) (hf : Measurable f)
     (hi : TuringInvariant f) (b : Oracle) :
+    (∃ a, ∀ᵐ z ∂fairCoin, Equivalent (f (join b z)) a) ∨
+      (∀ᵐ z ∂fairCoin, Reduces (join b z) (f (join b z))) := by
+  sorry
+
+/-- Only the random-coordinate map at the specified base needs a Borel
+representative almost everywhere. -/
+theorem randomSliceDichotomy_of_aemeasurable (f : Oracle → Oracle) (hi : TuringInvariant f)
+    (b : Oracle) (hf : AEMeasurable (fun z => f (join b z)) fairCoin) :
     (∃ a, ∀ᵐ z ∂fairCoin, Equivalent (f (join b z)) a) ∨
       (∀ᵐ z ∂fairCoin, Reduces (join b z) (f (join b z))) := by
   sorry
