@@ -66,14 +66,14 @@ theorem exists_invariant_borel_slice {f : Oracle → Oracle} (hi : TuringInvaria
   have agree (x : Oracle) (hx : x ∈ D) : Equivalent (f x) (g x) := by
     have hc : x ∈ A (k x) := (Nat.find_spec (hex x)).resolve_right (not_not.mpr hx)
     have he : f (join b (r x)) = h (r x) := not_not.mp fun hne => hc.1 (hsub hne)
-    simp only [g, if_pos hx, ← he]
+    simp only [g, ite_eq_left hx, ← he]
     exact hi hc.2
   refine ⟨g, mg, ?_, ?_⟩
   · intro x y hxy
     by_cases hx : x ∈ D
     · exact (agree x hx).symm.trans ((hi hxy).trans (agree y (sat hxy hx)))
     have hy : y ∉ D := fun h' => hx (sat hxy.symm h')
-    simp only [g, if_neg hx, if_neg hy]
+    simp only [g, ite_eq_right hx, ite_eq_right hy]
     exact equivalent_refl b
   · have good : ∀ᵐ z ∂fairCoin, z ∉ N := by
       rw [ae_iff]

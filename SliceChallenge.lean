@@ -11,12 +11,12 @@ public import Mathlib.Probability.ProductMeasure
 
 Let f preserve Turing equivalence on Cantor space. Fix
 any real b. Assume f is Borel or just measurable for the completed law
-of this slice. Interleave it with independent unbiased bits z. Either
+of this slice. Interleave b with independent unbiased bits z. Either
 f(b ⊕ z) has one Turing degree almost surely, or f(b ⊕ z) computes
 b ⊕ z almost surely. No countability assumption is imposed on fibres.
 
-All definitions below are fixed using Mathlib alone. The single theorem
-template is compared with the proof in SliceSolution.
+All definitions below are fixed using Mathlib alone. The two theorem
+templates are compared with the proofs in SliceSolution.
 -/
 
 @[expose] public section
