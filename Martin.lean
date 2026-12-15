@@ -29,6 +29,7 @@ public import Martin.Upward
 public import Martin.Spectrum
 public import Martin.Flat
 public import Martin.ExpansionEnd
+public import Martin.SliceExtension
 public import Martin.MeasurableCountableToOne
 public import Martin.MeasurableBinaryDeterminacy
 
@@ -37,6 +38,8 @@ public import Martin.MeasurableBinaryDeterminacy
 
 The theorem `Martin.RandomSlice.randomSliceDichotomy` in `Martin.ExpansionEnd`
 proves the random-slice dichotomy for all Borel Turing-invariant maps.
+`Martin.SliceExtension` requires only a.e. measurability at the specified base
+and deduces the all-bases result for universally measurable maps.
 
 This project proves the Borel countable-to-one case of Part I of Martin's
 Conjecture using actual Mathlib-backed Turing reducibility. Lusin–Novikov

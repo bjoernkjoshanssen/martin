@@ -167,3 +167,6 @@ import Martin
 #print axioms Martin.RandomSlice.noFlatSlice
 #print axioms Martin.RandomSlice.randomSliceDichotomy
 #check Martin.RandomSlice.randomSliceDichotomy
+#print axioms Martin.RandomSlice.exists_invariant_borel_slice
+#print axioms Martin.RandomSlice.randomSliceDichotomy_of_aemeasurable
+#print axioms Martin.RandomSlice.randomSliceDichotomy_of_universallyMeasurable

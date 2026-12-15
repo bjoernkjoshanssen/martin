@@ -9,8 +9,8 @@ argument in Tomasz Steifer's [preprint](https://arxiv.org/abs/2612.13960):
 > then `x ≤_T f(x)` on a Turing cone.
 
 The project also proves the [random-slice dichotomy](#the-random-slice-dichotomy)
-for **all** Borel Turing-invariant maps. Its Lean declaration is
-`Martin.RandomSlice.randomSliceDichotomy`. The linked Palomar entry concerns
+for every Turing-invariant map measurable on the specified slice, including
+all universally measurable maps. The linked Palomar entry concerns
 the countable-to-one result. The [separate random-slice package](palomar/random-slice/)
 has its own Comparator configuration and submission instructions.
 
@@ -425,6 +425,32 @@ The degree in the first alternative may depend on $b$. The theorem is
 stated as a disjunction in [RandomSlice.lean](Martin/RandomSlice.lean),
 where `slice_exclusive` proves incompatibility. This leaves open the
 stable case of Martin's Conjecture Part I.
+
+### Measurability at one base
+
+[`Martin.RandomSlice.randomSliceDichotomy_of_aemeasurable`](Martin/SliceExtension.lean)
+gives the same conclusion for a Turing-invariant $f$ assuming only
+
+```lean
+AEMeasurable (fun z => f (join b z)) fairCoin
+```
+
+A Borel representative $h$ of the slice agrees with $f(b\oplus z)$ on
+a Borel conull set $C$. To preserve invariance even on exceptional inputs,
+look for a $z\in C$ with $x\equiv_T b\oplus z$. Every witness satisfies
+$z\le_T x$, so a countable list of Borel oracle readouts suffices. Take
+$h(z)$ for the first passing readout and use $b$ when none passes.
+Existence of a witness depends only on the degree of $x$. Whenever one
+exists, every choice gives the degree of $f(x)$. The resulting Borel
+invariant map therefore suffices for the original theorem at $b$.
+
+[`randomSliceDichotomy_of_universallyMeasurable`](Martin/SliceExtension.lean)
+applies this argument at every base using the pushforward of fair-coin
+measure. In ZF + AD, each bit of any real-valued slice has a measurable
+preimage of 1. Countable choice for sets of reals gives Borel codes
+simultaneously for representatives of these sets modulo null sets.
+This last deduction for arbitrary Turing-invariant maps under AD is
+informal. The Lean proofs use no global regularity or determinacy axiom.
 
 ### The meaning of `d`
 
